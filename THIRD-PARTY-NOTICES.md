@@ -15,4 +15,4 @@ Todas as dependências estão copiadas localmente (sem CDN). Textos completos da
 
 Ferramentas só de desenvolvimento (não vão para o site): Playwright 1.63.0 (Apache-2.0) e pdfjs-dist 6.2.108 (Apache-2.0), instaladas via `npm install`.
 
-Material próprio do projeto: logo, estrela cromada, câmera Y2K (`js/art.js`), ícones (`js/icons.js`), sons sintetizados com Web Audio (`js/fx.js`), ícones do app (`tools/make-icons.py`) e imagens de demonstração (`tools/make-demo-images.py`). As imagens de referência em `docs/referencias/` foram fornecidas pela autora e servem apenas como guia de design; **não são usadas na aplicação**.
+Material próprio do projeto: logo, estrela cromada, câmera Y2K (`js/art.js`), ícones (`js/icons.js`), sons sintetizados com Web Audio (`js/fx.js`), ícones do app (`tools/make-icons.py`) e imagens de demonstração (`tools/make-demo-images.py`). As imagens de referência em `docs/design/` foram fornecidas pela autora e servem apenas como guia de design; **não são usadas na aplicação**.

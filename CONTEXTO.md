@@ -6,7 +6,7 @@ Documento para quem continuar o projeto sem acesso à conversa original.
 Diário fotográfico gratuito, em pt-BR, que transforma memórias (foto + história) em ingressos 3:1 colecionáveis, baixáveis, compartilháveis e **imprimíveis** (prioridade do produto). 100% estático, compatível com GitHub Pages em `/lume/`, sem servidor, conta, IA ou APIs pagas. Sem dedicatórias, nomes pessoais ou referências à criadora na interface.
 
 ## Referências visuais
-`docs/referencias/lume-inicio.png` e `docs/referencias/lume-ingressos.png`. Elementos seguidos: logo “lume.” itálico pesado com órbita e estrela cromada; banner lilás “Nova memória” com câmera prateada de lente lilás e chaveiro de estrela; ingresso horizontal com foto à esquerda, área lilás, picote, canhoto branco com código de barras vertical; barra inferior branca arredondada com aba ativa lilás. Tudo é construído em SVG/HTML/Canvas — nenhuma captura é usada como fundo.
+`docs/design/inicio.png` e `docs/design/ingressos.png`. Elementos seguidos: logo “lume.” itálico pesado com órbita e estrela cromada; banner lilás “Nova memória” com câmera prateada de lente lilás e chaveiro de estrela; ingresso horizontal com foto à esquerda, área lilás, picote, canhoto branco com código de barras vertical; barra inferior branca arredondada com aba ativa lilás. Tudo é construído em SVG/HTML/Canvas — nenhuma captura é usada como fundo.
 
 ## Estilo
 Ver `DESIGN.md`. Paleta: #7209B7, #931DDB, #330047, #DCC5FF, #F2EAFF, #FFFFFF, #C0C0C0. Fontes: Poppins (títulos e texto) e Doto (datas em matriz de pontos).

@@ -1,10 +1,20 @@
-<p align="center"><img src="assets/icons/icon-192.png" width="96" alt=""></p>
+<div align="center">
+
+<img src="assets/icons/icon-192.png" width="88" alt="">
 
 # lume.
 
 **Para guardar o que o tempo leva.**
 
-O lume. é um diário fotográfico que transforma lembranças em **ingressos digitais colecionáveis e imprimíveis**. Escolha a foto de uma viagem, show, encontro ou aniversário, conte a história e gere um ingresso para guardar, baixar, compartilhar ou imprimir — um ou vários numa folha A4.
+Um diário fotográfico que transforma lembranças em ingressos colecionáveis e imprimíveis.
+
+**[✦ Abrir o lume.](https://manuelamariano.github.io/lume/)** · **[Baixar o projeto (ZIP)](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip)** · [Como publicar](docs/publicacao.md) · [Cuidados com o acervo](docs/acervo.md)
+
+</div>
+
+## Do show ao álbum
+
+Uma foto da noite, a cidade e a data do show viram a frente de um ingresso. No verso, cabe a história que só quem estava lá conhece. O **lume.** guarda esses bilhetes no celular ou imprime uma folha inteira para recortar e montar um álbum.
 
 Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para lugar nenhum.
 
@@ -16,7 +26,17 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 |---|---|---|---|
 | ![Verso do ingresso](docs/screenshots/verso.png) | ![Editor](docs/screenshots/editor.png) | ![Acervo](docs/screenshots/acervo.png) | ![Versão para computador](docs/screenshots/desktop-ingressos.png) |
 
-> As capturas usam a **demonstração** do app (dados e imagens fictícias geradas por código).
+> As capturas usam a **demonstração** do app (dados e imagens fictícias geradas por código). Os estudos visuais originais estão em [docs/design](docs/design).
+
+## Como acessar
+
+| Versão | Disponibilidade |
+| --- | --- |
+| Web e aplicativo instalável pelo navegador | [manuelamariano.github.io/lume](https://manuelamariano.github.io/lume/) — testado automaticamente no Chromium; testes em celular real ainda pendentes ([TESTES.md](TESTES.md)). |
+| Código-fonte | [Baixar ZIP do `main`](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) · versões marcadas em [Tags](https://github.com/ManuelaMariano/lume/tags) (ex.: [v0.2.0](https://github.com/ManuelaMariano/lume/archive/refs/tags/v0.2.0.zip)) · ou `git clone https://github.com/ManuelaMariano/lume.git` |
+| Android · APK | Planejado para uma segunda etapa. Nenhum instalador publicado. |
+
+<!-- Quando existir uma release assinada com o arquivo lume.apk, incluir [Baixar APK](https://github.com/ManuelaMariano/lume/releases/latest/download/lume.apk) -->
 
 ## Funcionalidades (implementadas e testadas)
 
@@ -93,8 +113,8 @@ Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Re
 
 ## Publicar no GitHub Pages
 
-1. Crie o repositório `lume` na sua conta e envie os arquivos (`git push`).
-2. Em **Settings → Pages**, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`.
+1. O código já está em `ManuelaMariano/lume`, branch `main`.
+2. Em **Settings → Pages**, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)` e salve (só precisa fazer uma vez).
 3. O site ficará em `https://SEU-USUARIO.github.io/lume/`.
 
 Todos os caminhos são relativos e o Service Worker usa escopo `./`, então funciona no subdiretório. **A cada nova versão**, aumente `VERSION` em `sw.js` e rode `npm run precache` antes do commit, para que as pessoas recebam a atualização.
