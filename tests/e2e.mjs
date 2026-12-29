@@ -348,7 +348,8 @@ await test('Acervo: álbum, visualização com EXIF (sem GPS) e abrir ingresso p
 
 await test('Backup ZIP e restauração num perfil limpo', async () => {
   await page.goto(`${URL0}#/perfil`); await page.waitForSelector('#h-perfil');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar backup (ZIP)' }).click()]);
+  await page.getByRole('button', { name: /Fazer backup/ }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar o arquivo' }).click()]);
   const zipPath = OUT + 'backup-teste.zip'; await dl.saveAs(zipPath);
   const clean = await newPage(); await skipTutorial(clean.page);
   await clean.page.goto(`${URL0}#/perfil`);
@@ -448,6 +449,32 @@ await test('Manifesto PWA com escopo relativo e ícones', async () => {
   assert(man.scope === './' && man.start_url.startsWith('./') && man.display === 'standalone', 'manifesto inválido');
   for (const i of man.icons) { const r = await page.request.get(URL0 + i.src); assert(r.ok(), 'ícone ausente ' + i.src); }
   assert(man.icons.some((i) => i.purpose === 'maskable'), 'sem ícone adaptável');
+});
+
+await test('Aviso de onde ficam os dados no primeiro ingresso; lembrete de backup some após o backup', async () => {
+  const b = await newPage(); await skipTutorial(b.page);
+  globalThis.__page = b.page;
+  await createMemory(b.page, { file: 'grande.png', title: 'Primeira', date: '2026-01-01' });
+  assert(await b.page.locator('.first-save-tip').isVisible(), 'aviso do primeiro ingresso ausente');
+  await b.page.keyboard.press('Escape');
+  await createMemory(b.page, { file: 'grande.png', title: 'Segunda', date: '2026-01-02' });
+  assert((await b.page.locator('.first-save-tip').count()) === 0, 'aviso repetido no segundo ingresso');
+  await b.page.keyboard.press('Escape');
+  await b.page.goto(`${URL0}#/inicio`); await b.page.waitForTimeout(400);
+  assert((await b.page.locator('.backup-reminder').count()) === 0, 'lembrete com só 2 ingressos');
+  await createMemory(b.page, { file: 'grande.png', title: 'Terceira', date: '2026-01-03' });
+  await b.page.keyboard.press('Escape');
+  await b.page.goto(`${URL0}#/inicio`); await b.page.waitForSelector('.backup-reminder');
+  await b.page.screenshot({ path: OUT + '12-lembrete-backup.png' });
+  await b.page.locator('.backup-reminder').getByRole('button', { name: 'Fazer backup agora' }).click();
+  const [dl] = await Promise.all([b.page.waitForEvent('download'), b.page.getByRole('button', { name: 'Baixar o arquivo' }).click()]);
+  assert(/lume-backup-\d{4}-\d{2}-\d{2}\.zip/.test(dl.suggestedFilename()), 'nome do arquivo: ' + dl.suggestedFilename());
+  await b.page.waitForTimeout(500);
+  assert((await b.page.locator('.backup-reminder').count()) === 0, 'lembrete continuou após o backup');
+  await b.page.goto(`${URL0}#/perfil`);
+  assert(await b.page.getByText(/Último backup: hoje/).isVisible(), 'data do último backup não aparece no Perfil');
+  globalThis.__page = page;
+  await b.ctx.close();
 });
 
 await test('Segurança: conteúdo do usuário tratado como texto (sem XSS)', async () => {

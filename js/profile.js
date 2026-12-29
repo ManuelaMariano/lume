@@ -5,7 +5,7 @@ import { chromeStarIcon } from './art.js';
 import { state, saveSettings, saveProfile, realMemories, hasDemo } from './store.js';
 import { clearAll, storageEstimate, removeDemo, requestPersistence } from './database.js';
 import { importPhoto, PhotoError } from './photos.js';
-import { exportBackup, openRestoreDialog } from './backup.js';
+import { openBackupDialog, openRestoreDialog, backupStatus } from './backup.js';
 import { loadDemo } from './demo.js';
 import { ctx, updateAvatar, navigate } from './app.js';
 
@@ -46,8 +46,9 @@ export function renderProfile(sec) {
       el('p', { class: 'field__hint', style: { marginTop: '8px' } }, 'Espaço usado: ', storage)),
     el('section', { class: 'section', 'aria-labelledby': 'h-data' }, el('h2', { class: 'section__title', id: 'h-data', style: { marginBottom: '12px' } }, 'Seus dados'),
       el('div', { class: 'notice notice--info', style: { marginBottom: '12px' } }, el('span', { html: icon('lock') }), el('span', {}, 'Suas memórias ficam somente neste navegador. Trocar de aparelho, usar navegação privada ou limpar os dados do site pode apagá-las. Faça backups e guarde o arquivo com cuidado: ele contém suas fotos.')),
+      el('p', { class: 'field__hint', style: { margin: '0 0 10px' } }, lastBackupText()),
       menu([
-        ['download', 'Baixar backup (ZIP)', async () => { try { await exportBackup(); } catch (e) { toast(e.message, { type: 'error' }); } }],
+        ['download', 'Fazer backup (guardar uma cópia)', openBackupDialog],
         ['upload', 'Restaurar backup', openRestoreDialog],
         ['lock', 'Privacidade', () => navigate('#/privacidade')],
         ['trash', 'Apagar todos os dados', wipe, 'danger'],
@@ -59,7 +60,14 @@ export function renderProfile(sec) {
         hasDemo() ? ['sparkles', 'Remover demonstração', async () => { await removeDemo(); toast('Demonstração removida.'); }] : ['sparkles', 'Ver demonstração', async () => { try { await loadDemo(); toast('Demonstração carregada.'); navigate('#/inicio'); } catch (e) { toast(e.message, { type: 'error' }); } }],
         ['info', 'Créditos e licenças', credits],
       ])),
-    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.1.0'));
+    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.2.0'));
+}
+
+function lastBackupText() {
+  const b = backupStatus();
+  if (!b.last) return b.total ? 'Você ainda não fez nenhum backup.' : 'Nenhum backup ainda.';
+  const when = b.days === 0 ? 'hoje' : b.days === 1 ? 'ontem' : `há ${b.days} dias`;
+  return `Último backup: ${when}${b.changed ? ` · ${b.changed} ingresso(s) novo(s) ou editado(s) desde então` : ' · tudo guardado'}.`;
 }
 
 function editProfile() {

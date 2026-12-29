@@ -14,6 +14,7 @@ import { renderProfile, showTutorial } from './profile.js';
 import { openPrintDialog } from './print.js';
 import { openExportDialog } from './export.js';
 import { loadDemo } from './demo.js';
+import { openBackupDialog, backupStatus, snoozeBackup } from './backup.js';
 
 const BASE_VIEWS = ['inicio', 'acervo', 'ingressos', 'perfil', 'privacidade'];
 const scrollPos = {};
@@ -47,9 +48,13 @@ function onData() {
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(async () => { await loadAll(); updateAvatar(); rerender(); }, 30);
 }
+let lastFocusKey = null;
+document.addEventListener('focusin', (e) => { lastFocusKey = focusKey(e.target) || lastFocusKey; });
 export function rerender() {
   if (!currentView || currentView === 'editor') return;
-  const key = focusKey(document.activeElement);
+  const a = document.activeElement;
+  // Se o foco estava num card que acabou de ser redesenhado, o navegador o joga para <body>; usamos o último conhecido.
+  const key = focusKey(a) || (!a || a === document.body ? (hasOpenModal() ? null : lastFocusKey) : null);
   showView(currentView, { keepScroll: true });
   if (key) restoreFocus(key);
 }
@@ -73,11 +78,13 @@ export function navigate(hash, { replace = false } = {}) {
 }
 
 let routeCount = 0;
+let prevRoute = null;
 function route() {
   routeCount++;
   const { parts, params } = parseHash();
   const name = parts[0] || 'inicio';
   if (name === 'ingresso' && parts[1]) {
+    prevRoute = 'ingresso';
     const open = (m) => {
       if (!currentView || currentView === 'editor') showView(lastBaseView);
       if (m) openDetail(m, { reveal: params.has('novo') });
@@ -87,7 +94,9 @@ function route() {
     if (m) open(m); else loadAll().then(() => open(memoryById(parts[1]))); // recém-salvo: recarrega o estado
     return;
   }
-  const closingDetail = hasOpenModal() && BASE_VIEWS.includes(name) && name === currentView;
+  // Voltando do detalhe (modal roteado) para a mesma tela: não redesenha, preservando lista, rolagem e foco.
+  const closingDetail = prevRoute === 'ingresso' && BASE_VIEWS.includes(name) && name === currentView;
+  prevRoute = name;
   while (hasOpenModal()) closeTopModal();
   if (closingDetail) return; // só fechou o detalhe: mantém a lista, a rolagem e o foco
   if (name === 'editor') {
@@ -144,6 +153,15 @@ function renderHome(sec) {
     el('div', { class: 'hero__star hero__star--b', html: chromeStarIcon(60) }));
   const parts = [hero];
   if (hasDemo()) parts.push(demoBanner());
+  const bk = backupStatus();
+  if (bk.remind) parts.push(el('section', { class: 'backup-reminder', 'aria-labelledby': 'h-backup' },
+    el('div', { class: 'backup-reminder__icon', html: icon('lock') }),
+    el('div', { class: 'stack', style: { gap: '6px' } },
+      el('h2', { id: 'h-backup' }, 'Guarde uma cópia das suas memórias'),
+      el('p', {}, bk.last ? `Seu último backup foi há ${bk.days} dia(s) e ${bk.changed} ingresso(s) mudaram desde então.` : `Você já tem ${bk.total} ingressos e eles estão só neste navegador. Um backup protege suas fotos se você trocar de celular ou limpar os dados.`),
+      el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        el('button', { class: 'btn btn--primary btn--sm', type: 'button', onclick: openBackupDialog, html: `${icon('download')}<span>Fazer backup agora</span>` }),
+        el('button', { class: 'btn btn--ghost btn--sm', type: 'button', onclick: async () => { await snoozeBackup(7); toast('Vamos lembrar de novo em 7 dias.'); } }, 'Depois')))));
   if (!latest) {
     parts.push(el('section', { class: 'section' }, el('div', { class: 'empty' },
       el('div', { html: chromeStarIcon(54) }),
@@ -295,7 +313,15 @@ export function openDetail(m, { reveal = false } = {}) {
       if (routeCount > 1) history.back(); else navigate(`#/${lastBaseView}`, { replace: true });
     },
   });
-  if (reveal) { playSound('print'); if (!prefersReducedMotion()) toast('Ingresso salvo na sua coleção!', { type: 'ok' }); }
+  if (reveal) {
+    playSound('print'); if (!prefersReducedMotion()) toast('Ingresso salvo na sua coleção!', { type: 'ok' });
+    if (!mem.demo && !state.settings.storageTipShown) {
+      saveSettings({ storageTipShown: true });
+      content.insertBefore(el('div', { class: 'notice notice--info first-save-tip', role: 'note' }, el('span', { html: icon('lock') }), el('div', { class: 'stack', style: { gap: '8px' } },
+        el('span', {}, 'Seu ingresso foi salvo neste navegador, sem conta e sem nuvem. Se você trocar de celular ou limpar os dados do site, ele some — por isso, de vez em quando, guarde uma cópia.'),
+        el('div', {}, el('button', { class: 'btn btn--sm btn--outline', type: 'button', onclick: openBackupDialog }, 'Como guardar uma cópia')))), content.children[1]);
+    }
+  }
   return modal;
 }
 

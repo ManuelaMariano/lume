@@ -1,4 +1,4 @@
-# TESTES — lume. v0.1.0
+# TESTES — lume. v0.2.0
 
 ## Ambiente da última execução
 - Data: 2026-12-29
@@ -7,7 +7,7 @@
 - Servidor: `tools/serve.mjs` publicando o projeto em `/lume/` (simula o GitHub Pages)
 - Comando: `CHROME_PATH=/usr/bin/google-chrome npm test` (+ `npm run check`)
 
-## Resultado: 24 de 24 testes automatizados passaram — 0 erros de console
+## Resultado: 25 de 25 testes automatizados passaram — 0 erros de console (duas execuções seguidas)
 
 | # | Teste | Resultado | Evidência |
 |---|---|---|---|
@@ -34,7 +34,8 @@
 | 21 | Acessibilidade básica: botões/links com nome, imagens com `alt`, foco visível | ✔ | |
 | 22 | Offline: com o SW ativo, recarregar sem rede abre o app | ✔ | cache `lume-app-0.1.0` |
 | 23 | Manifesto com escopo `./`, `standalone`, ícones e ícone *maskable* acessíveis | ✔ | |
-| 24 | Conteúdo malicioso em título/cidade/história não executa (XSS) | ✔ | |
+| 24 | Aviso de dados locais só no 1º ingresso; lembrete de backup aparece com 3 ingressos, some após o backup; nome `lume-backup-AAAA-MM-DD.zip`; “Último backup: hoje” no Perfil | ✔ | `docs/screenshots/lembrete-backup.png` |
+| 25 | Conteúdo malicioso em título/cidade/história não executa (XSS) | ✔ | |
 
 Checagens estáticas (`npm run check`): sintaxe de todos os módulos, todos os arquivos do cache existem, nenhum CDN.
 
@@ -45,7 +46,7 @@ Os testes 14–16 verificam **digitalmente** que o PDF e a folha HTML têm as me
 - Impressão física (P, M, G; frente e verso nas duas viradas; folha de teste com régua de 100 mm).
 - Safari (macOS/iOS) e Firefox — apenas Chromium foi automatizado.
 - Aparelhos reais Android e iPhone, câmera via `capture`, áreas seguras (notch), teclado virtual.
-- Web Share API com arquivos (o Chromium sem interface não oferece) — apenas o caminho de download foi testado.
+- Web Share API com arquivos — o Chromium sem interface não oferece, então só o caminho “Baixar o arquivo” foi testado. **Atenção:** o Chrome no Android pode recusar compartilhar `.zip`; nesse caso o app mostra só “Baixar o arquivo” (o código verifica com `navigator.canShare`). No iPhone (Safari) o compartilhamento de ZIP costuma funcionar — confirmar em aparelho real.
 - Instalação do PWA (`beforeinstallprompt`) e atualização de versão com o aviso “Atualizar”.
 - Falta de espaço de armazenamento (`QuotaExceededError`) — tratada no código, não provocada em teste.
 - Leitores de tela (VoiceOver, TalkBack, NVDA).

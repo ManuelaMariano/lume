@@ -1,4 +1,4 @@
-# CONTEXTO — lume. (v0.1.0)
+# CONTEXTO — lume. (v0.2.0)
 
 Documento para quem continuar o projeto sem acesso à conversa original.
 
@@ -27,7 +27,7 @@ SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/pr
 | `js/export.js` | PNG/JPEG/stories/post/PDF, Web Share |
 | `js/gallery.js` | Acervo, álbuns, visualizador |
 | `js/profile.js` | perfil, estatísticas, preferências, instalação, créditos, tutorial |
-| `js/backup.js` | ZIP (fflate), validação/sanitização, mesclar/substituir em transação |
+| `js/backup.js` | ZIP (fflate), diálogo compartilhar/baixar, lembrete (`backupStatus`), validação/sanitização, mesclar/substituir em transação |
 | `js/demo.js` | demonstração (`demo: true`), excluída de backup e estatísticas |
 | `js/ui.js` | card do ingresso e virada 3D |
 | `js/fx.js` | flash, sons Web Audio |
@@ -46,7 +46,7 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 - `photos` (keyPath `id`): `{ id, blob (original), display (JPEG ≤1600px), thumb (JPEG 480²), type, name, size, width, height (já orientados), takenAt, takenTime, exif{make,model,iso,fNumber,exposureTime,focalLength}, favorite, demo, createdAt }`
 - `albums`: `{ id, name, photoIds[], createdAt }`
 - `categories`: `{ id, name, builtIn, order }` (padrões `cat-0`…`cat-9`)
-- `kv`: `settings`, `profile` (foto como Blob), `memorySeq` (número sequencial das memórias)
+- `kv`: `settings` (inclui `lastBackupAt`, `backupSnoozeUntil`, `storageTipShown`), `profile` (foto como Blob), `memorySeq` (número sequencial das memórias)
 
 ### Migrações
 `MIGRATIONS` em `database.js`. Para mudar o esquema: aumente `DB_VERSION`, adicione `MIGRATIONS[n]` e **nunca altere migrações antigas**. O Service Worker não toca no IndexedDB.
@@ -60,6 +60,7 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 - **Filtros por matriz de pixels** em vez de `ctx.filter` (Safari não suporta de forma confiável).
 - **PDF**: imagem JPEG a 300 ppp do ingresso posicionada em mm exatos; página complementar vetorial (Helvetica) para textos que não cabem.
 - **Impressão**: folhas `.sheet` em mm + `@page { size: A4 …; margin: 0 }` injetado; orientamos escala 100%.
+- **Guarda dos dados**: sem servidor, a proteção é o backup. `openBackupDialog()` gera o ZIP antes do clique (o Web Share exige gesto recente) e oferece compartilhar ou baixar; `backupStatus()` decide o lembrete. GitHub como armazenamento foi avaliado e descartado para o público geral (exige conta e token); a sincronização planejada é com Google Drive `appDataFolder`.
 - **Backup**: fotos regeneram `display`/`thumb` na restauração; tudo gravado numa única transação.
 - **SW**: navegações *network-first* (pega atualizações), arquivos *cache-first*; recarrega a página apenas quando a pessoa clica em “Atualizar”.
 - **CSP** em `<meta>`: só `self`, `blob:` e `data:` para imagens.

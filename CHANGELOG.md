@@ -2,6 +2,16 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] — 2026-12-29
+### Adicionado
+- Diálogo “Guardar uma cópia”: compartilha o ZIP pelo menu do sistema (Google Drive, iCloud, WhatsApp, e-mail) quando o navegador permite, ou baixa o arquivo.
+- Lembrete de backup no Início (3+ ingressos; sem backup, há 30+ dias ou 5+ mudanças), com opção “Depois” (7 dias).
+- Aviso, no primeiro ingresso salvo, de que os dados ficam só neste navegador.
+- Data do último backup e mudanças pendentes no Perfil.
+
+### Corrigido
+- Foco não voltava ao card ao fechar o detalhe quando a lista era redesenhada.
+
 ## [0.1.0] — 2026-12-29
 Primeira versão completa e utilizável.
 

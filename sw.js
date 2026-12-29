@@ -1,6 +1,6 @@
 // lume. — Service Worker. Cache versionado dos arquivos do app (os dados ficam no IndexedDB e nunca são apagados aqui).
 // A lista PRECACHE é gerada por `node tools/gen-precache.mjs`. Ao publicar mudanças, aumente VERSION.
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const CACHE = `lume-app-${VERSION}`;
 // <precache>
 const PRECACHE = [

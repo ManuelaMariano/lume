@@ -4,7 +4,7 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from '../vendor/fflate.js';
 import { el, toast, openModal, confirmDialog, downloadBlob, todayISO, isValidISODate, safeHttpUrl, formatBytes } from './utils.js';
 import { icon } from './icons.js';
-import { state } from './store.js';
+import { state, saveSettings } from './store.js';
 import { tx, DB_VERSION, notify, kvGet } from './database.js';
 import { decodeImage, ACCEPTED_TYPES } from './photos.js';
 import { THEMES, FONTS, STICKERS, BORDERS } from './tickets.js';
@@ -18,11 +18,11 @@ const TYPE_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', w
 const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const u8 = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
-export async function exportBackup() {
+/** Gera o ZIP do backup. Retorna { blob, filename, counts } ou null se não houver nada. */
+export async function buildBackup() {
   const mems = state.memories.filter((m) => !m.demo);
   const photos = [...state.photos.values()].filter((p) => !p.demo);
-  if (!mems.length && !photos.length) { toast('Ainda não há memórias para salvar no backup.'); return; }
-  toast('Preparando o backup…');
+  if (!mems.length && !photos.length) return null;
   const files = {};
   const photoMeta = [];
   for (const p of photos) {
@@ -43,8 +43,64 @@ export async function exportBackup() {
   files['manifest.json'] = json({ app: 'lume', kind: 'backup', format: BACKUP_FORMAT, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), counts: { memories: mems.length, photos: photos.length, albums: state.albums.length } });
   files['LEIA-ME.txt'] = strToU8('Backup do lume.\nEste arquivo contém suas fotos originais e os dados dos seus ingressos.\nPara restaurar: abra o lume., vá em Perfil → Restaurar backup e escolha este ZIP.\nGuarde-o em local seguro.\n');
   const zipped = zipSync(files, { level: 6 });
-  downloadBlob(new Blob([zipped], { type: 'application/zip' }), `lume-backup-${todayISO()}.zip`);
-  toast(`Backup pronto (${formatBytes(zipped.length)}). Guarde o arquivo com cuidado.`, { timeout: 6000 });
+  return { blob: new Blob([zipped], { type: 'application/zip' }), filename: `lume-backup-${todayISO()}.zip`, counts: { memories: mems.length, photos: photos.length } };
+}
+
+async function markBackupDone() {
+  await saveSettings({ lastBackupAt: new Date().toISOString(), backupSnoozeUntil: '' });
+}
+
+/** Precisa de backup? Regra: 3+ memórias reais e (nunca fez, ou mais de 30 dias, ou 5+ memórias novas/editadas desde o último). */
+export function backupStatus() {
+  const mems = state.memories.filter((m) => !m.demo);
+  const last = state.settings.lastBackupAt || '';
+  const changed = last ? mems.filter((m) => (m.updatedAt || m.createdAt || '') > last).length : mems.length;
+  const days = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : null;
+  const snoozed = state.settings.backupSnoozeUntil && Date.parse(state.settings.backupSnoozeUntil) > Date.now();
+  const due = mems.length >= 3 && changed > 0 && (!last || days >= 30 || changed >= 5);
+  return { last, days, changed, total: mems.length, due, remind: due && !snoozed };
+}
+export async function snoozeBackup(days = 7) {
+  await saveSettings({ backupSnoozeUntil: new Date(Date.now() + days * 86400000).toISOString() });
+}
+
+/**
+ * Abre o diálogo de backup: gera o ZIP e oferece compartilhar (Drive, iCloud, WhatsApp, e-mail…)
+ * pelo menu do sistema quando o navegador permite, ou baixar o arquivo.
+ */
+export async function openBackupDialog() {
+  const status = el('p', { class: 'muted', 'aria-live': 'polite' }, 'Preparando o arquivo com suas fotos e ingressos…');
+  const actions = el('div', { class: 'stack' });
+  const modal = openModal({ title: 'Guardar uma cópia', size: 'sm', content: el('div', { class: 'stack' },
+    el('p', {}, 'O backup junta todas as suas fotos originais e ingressos num único arquivo. Guarde-o fora deste aparelho — por exemplo no Google Drive, no iCloud ou mandando para você mesma.'),
+    status, actions) });
+  let pack;
+  try { pack = await buildBackup(); } catch (e) { status.textContent = e.message || 'Não foi possível gerar o backup.'; status.className = 'field__error'; return; }
+  if (!pack) { status.textContent = 'Ainda não há memórias para salvar no backup.'; return; }
+  const file = new File([pack.blob], pack.filename, { type: 'application/zip' });
+  let canShare = false;
+  try { canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch { canShare = false; }
+  status.textContent = `${pack.counts.memories} ingresso(s) e ${pack.counts.photos} foto(s) · ${formatBytes(pack.blob.size)}`;
+  const done = async (msg) => { await markBackupDone(); toast(msg, { timeout: 6000 }); modal.close(); };
+  const shareBtn = canShare ? el('button', { class: 'btn btn--primary btn--block', type: 'button', html: `${icon('share')}<span>Salvar no Drive, iCloud ou outro app</span>` }) : null;
+  const dlBtn = el('button', { class: `btn ${canShare ? 'btn--outline' : 'btn--primary'} btn--block`, type: 'button', html: `${icon('download')}<span>Baixar o arquivo</span>` });
+  shareBtn?.addEventListener('click', async () => {
+    try { await navigator.share({ files: [file], title: 'Backup do lume.' }); await done('Backup enviado. Confira se ele chegou ao destino escolhido.'); }
+    catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use “Baixar o arquivo”.', { type: 'error' }); }
+  });
+  dlBtn.addEventListener('click', async () => { downloadBlob(pack.blob, pack.filename); await done('Backup baixado. Mova o arquivo para um lugar seguro, fora deste aparelho.'); });
+  actions.append(...[shareBtn, dlBtn,
+    !canShare ? el('p', { class: 'field__hint' }, 'Depois de baixar, envie o arquivo para o seu Google Drive, iCloud, e-mail ou um pendrive.') : null,
+    el('p', { class: 'field__hint' }, 'Para recuperar: Perfil → Restaurar backup. O arquivo contém suas fotos; guarde-o com cuidado.')].filter(Boolean));
+}
+
+/** Compatibilidade: baixa direto, sem diálogo. */
+export async function exportBackup() {
+  const pack = await buildBackup();
+  if (!pack) { toast('Ainda não há memórias para salvar no backup.'); return; }
+  downloadBlob(pack.blob, pack.filename);
+  await markBackupDone();
+  toast(`Backup pronto (${formatBytes(pack.blob.size)}). Guarde o arquivo com cuidado.`, { timeout: 6000 });
 }
 
 // ---------------- Validação ----------------
@@ -182,7 +238,7 @@ export async function applyBackup(data, mode, onProgress) {
     await reqP(S('kv').put({ key: 'memorySeq', value: Math.max(seq, data.memorySeq || 0) }));
     if (mode === 'replace') {
       await reqP(S('kv').put({ key: 'profile', value: data.profile }));
-      await reqP(S('kv').put({ key: 'settings', value: data.settings }));
+      await reqP(S('kv').put({ key: 'settings', value: { ...data.settings, storageTipShown: true, lastBackupAt: data.manifest.exportedAt || '' } }));
     }
   });
   notify('all');

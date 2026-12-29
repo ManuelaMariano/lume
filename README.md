@@ -30,6 +30,7 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 - **Acervo** — grade 3 colunas no celular, busca, ano, mês, favoritas, álbuns, visualização ampliada com navegação e dados da câmera (sem GPS); abrir o ingresso pela foto ou criar outro a partir dela.
 - **Perfil local** — foto, apelido, biografia, cor favorita, estatísticas reais, preferências de som/animação/flash, espaço usado, instalação, tutorial, privacidade.
 - **Backup ZIP** com fotos originais + JSON versionado; restauração validada com resumo, **mesclar ou substituir**, numa única transação (falhou → nada muda).
+- **Guardar uma cópia fora do aparelho** — no celular, o backup abre o menu de compartilhar do sistema (Google Drive, iCloud, WhatsApp, e-mail) quando o navegador permite; senão, baixa o arquivo. **Lembrete** discreto no Início a partir de 3 ingressos (sem backup, há mais de 30 dias ou 5+ mudanças), aviso no primeiro ingresso salvo e data do último backup no Perfil.
 - **PWA** instalável e **offline** depois do primeiro carregamento.
 - **Acessibilidade** — navegação por teclado, foco visível e restaurado, rótulos, mensagens de erro lidas por leitores de tela, `prefers-reduced-motion`.
 
@@ -85,7 +86,7 @@ Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e
 ```bash
 npm install                                    # instala playwright e pdfjs-dist (dev)
 npx playwright install chromium                # navegador de teste (uma vez)
-npm test                                       # 24 testes de aceitação
+npm test                                       # 25 testes de aceitação
 npm run check                                  # checagens rápidas sem navegador
 ```
 Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).
@@ -97,6 +98,15 @@ Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Re
 3. O site ficará em `https://SEU-USUARIO.github.io/lume/`.
 
 Todos os caminhos são relativos e o Service Worker usa escopo `./`, então funciona no subdiretório. **A cada nova versão**, aumente `VERSION` em `sw.js` e rode `npm run precache` antes do commit, para que as pessoas recebam a atualização.
+
+## Como a pessoa guarda as memórias
+
+1. **Ao salvar**, o ingresso fica gravado no navegador do aparelho (sem conta). No primeiro ingresso, o app explica isso.
+2. **Para ter uma cópia segura**, Perfil → *Fazer backup* (ou o lembrete no Início). No celular, escolha *Salvar no Drive, iCloud ou outro app*; no computador, *Baixar o arquivo* e guarde-o fora do aparelho.
+3. **Para recuperar** em outro aparelho ou navegador: Perfil → *Restaurar backup* → escolha o ZIP → *Mesclar* ou *Substituir*.
+4. **Para guardar só a imagem** de um ingresso: abra-o → *Baixar* ou *Compartilhar* (PNG, JPEG, stories, post ou PDF).
+
+![Lembrete de backup](docs/screenshots/lembrete-backup.png)
 
 ## Privacidade
 
