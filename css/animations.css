@@ -1,0 +1,31 @@
+/* lume. — animações (desligadas com prefers-reduced-motion ou pela preferência do perfil) */
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } } @keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+@keyframes sheet-out { to { transform: translateY(30px); opacity: 0; } }
+@keyframes toast-in { from { transform: translateY(-12px); opacity: 0; } }
+@keyframes toast-out { to { transform: translateY(-12px); opacity: 0; } }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(.82) rotate(18deg); opacity: .8; } }
+@keyframes float { 0%, 100% { transform: translateY(-46%) rotate(0); } 50% { transform: translateY(-49%) rotate(-1.2deg); } }
+@keyframes print-out { 0% { transform: translateY(-70%) scaleY(.6); clip-path: inset(0 0 100% 0); opacity: .4; } 70% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { transform: none; clip-path: inset(0 0 0 0); } }
+@keyframes holo { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes saved-pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
+
+.fx-flash { position: fixed; inset: 0; z-index: 200; background: #fff; pointer-events: none; animation: flash .5s ease-out both; }
+.hero__star { animation: twinkle 4.5s ease-in-out infinite; }
+.hero__star--b { animation-delay: -2s; }
+.hero__camera { animation: float 6s ease-in-out infinite; }
+.reveal .flip { animation: print-out 1.1s cubic-bezier(.2, .8, .2, 1) both; } /* anima o conjunto, nunca as faces (preserva o rotateY do verso) */
+.holo-sheen { position: relative; }
+.holo-sheen::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 3cqw; mix-blend-mode: soft-light; opacity: .55;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 200, 250, .7) 42%, rgba(180, 230, 255, .7) 50%, transparent 62%);
+  background-size: 200% 100%; animation: holo 3.2s linear 1 both;
+}
+.saved-badge { animation: saved-pop .5s ease both; }
+
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

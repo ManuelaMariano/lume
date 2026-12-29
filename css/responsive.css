@@ -1,0 +1,21 @@
+/* lume. — adaptações por tamanho de tela (mobile-first) */
+@media (max-width: 360px) {
+  .tabbar a { font-size: .72rem; } .tabbar a svg { width: 24px; height: 24px; }
+  .detail__actions { grid-template-columns: repeat(3, 1fr); }
+  .field-row { grid-template-columns: 1fr; }
+}
+@media (min-width: 640px) {
+  .modal { align-items: center; padding: 24px; }
+  .modal__dialog { border-radius: 28px; max-height: 92dvh; padding-bottom: 24px; }
+  .thumb-grid { grid-template-columns: repeat(4, 1fr); }
+  .detail__actions { grid-template-columns: repeat(7, 1fr); }
+}
+@media (min-width: 900px) {
+  :root { --content-w: 900px; --tabbar-h: 72px; }
+  .thumb-grid { grid-template-columns: repeat(5, 1fr); }
+  .home-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: start; }
+  .ticket-list { max-width: 780px; margin: 0 auto; }
+  .hero { min-height: 300px; }
+  .hero__camera { width: 46%; }
+}
+@media (hover: none) { .ticket-card:hover .ticket-svg, .thumb:hover img { transform: none; } }

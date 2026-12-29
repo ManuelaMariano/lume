@@ -1,0 +1,19 @@
+{
+  "name": "lume. — Para guardar o que o tempo leva.",
+  "short_name": "lume.",
+  "description": "Diário fotográfico que transforma lembranças em ingressos colecionáveis e imprimíveis.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./#/inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFFFFF",
+  "theme_color": "#7209B7",
+  "categories": ["photo", "lifestyle"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>lume. — Para guardar o que o tempo leva.</title>
+  <meta name="description" content="Diário fotográfico que transforma lembranças em ingressos digitais colecionáveis e imprimíveis. Tudo fica no seu dispositivo.">
+  <meta name="theme-color" content="#7209B7">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="lume.">
+  <link rel="preload" href="assets/fonts/poppins-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/doto-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+  <header class="app-header">
+    <a class="brand" href="#/inicio" aria-label="lume. — ir para o início" id="brand"></a>
+    <a class="avatar-btn" href="#/perfil" id="avatar-btn" aria-label="Abrir perfil"></a>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <noscript><p style="padding:24px">O lume. precisa de JavaScript ativado para funcionar.</p></noscript>
+    <div id="boot" class="muted" style="padding:40px 0;text-align:center" role="status">Abrindo sua coleção…</div>
+    <section id="view-inicio" class="view" data-view="inicio" hidden aria-labelledby="h-inicio"></section>
+    <section id="view-acervo" class="view" data-view="acervo" hidden aria-labelledby="h-acervo"></section>
+    <section id="view-ingressos" class="view" data-view="ingressos" hidden aria-labelledby="h-ingressos"></section>
+    <section id="view-perfil" class="view" data-view="perfil" hidden aria-labelledby="h-perfil"></section>
+    <section id="view-editor" class="view editor" data-view="editor" hidden aria-labelledby="h-editor"></section>
+    <section id="view-privacidade" class="view" data-view="privacidade" hidden aria-labelledby="h-privacidade"></section>
+  </main>
+
+  <nav class="tabbar" aria-label="Navegação principal" id="tabbar">
+    <a href="#/inicio" data-tab="inicio"><span data-icon="home"></span>Início</a>
+    <a href="#/acervo" data-tab="acervo"><span data-icon="gallery"></span>Acervo</a>
+    <a href="#/ingressos" data-tab="ingressos"><span data-icon="ticket"></span>Ingressos</a>
+    <a href="#/perfil" data-tab="perfil"><span data-icon="user"></span>Perfil</a>
+  </nav>
+
+  <div id="modal-root"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="sr-live" class="sr-only" aria-live="polite"></div>
+  <div id="print-root" aria-hidden="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
