@@ -1,0 +1,41 @@
+# Dependências e builds locais
+node_modules/
+.vite/
+coverage/
+*.log
+.gradle/
+**/android/**/build/
+local.properties
+
+# Segredos e chaves de assinatura (manter em cópia segura fora do Git)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+key.properties
+keystore.properties
+signing.properties
+
+# Instaladores ficam em Releases
+*.apk
+*.aab
+
+# Dados de uso, fotos particulares, cópias e relatórios locais
+/privado/
+/private/
+/fotos-pessoais/
+/meu-acervo/
+/backups/
+**/backup-*/
+**/lume-backup*.json
+**/backup-lume*.json
+*.zip
+*.sqlite*
+*.db
+*.heic
+.DS_Store
+Thumbs.db
