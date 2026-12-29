@@ -1,0 +1,82 @@
+# CONTEXTO — lume. (v0.1.0)
+
+Documento para quem continuar o projeto sem acesso à conversa original.
+
+## Objetivo
+Diário fotográfico gratuito, em pt-BR, que transforma memórias (foto + história) em ingressos 3:1 colecionáveis, baixáveis, compartilháveis e **imprimíveis** (prioridade do produto). 100% estático, compatível com GitHub Pages em `/lume/`, sem servidor, conta, IA ou APIs pagas. Sem dedicatórias, nomes pessoais ou referências à criadora na interface.
+
+## Referências visuais
+`docs/referencias/lume-inicio.png` e `docs/referencias/lume-ingressos.png`. Elementos seguidos: logo “lume.” itálico pesado com órbita e estrela cromada; banner lilás “Nova memória” com câmera prateada de lente lilás e chaveiro de estrela; ingresso horizontal com foto à esquerda, área lilás, picote, canhoto branco com código de barras vertical; barra inferior branca arredondada com aba ativa lilás. Tudo é construído em SVG/HTML/Canvas — nenhuma captura é usada como fundo.
+
+## Estilo
+Ver `DESIGN.md`. Paleta: #7209B7, #931DDB, #330047, #DCC5FF, #F2EAFF, #FFFFFF, #C0C0C0. Fontes: Poppins (títulos e texto) e Doto (datas em matriz de pontos).
+
+## Arquitetura
+SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/privacidade`, `#/editor[/id][?foto=id]`, `#/ingresso/:id[?novo=1]`). Cada tela é uma `<section>` em `index.html` renderizada por uma função; a rolagem de cada tela é guardada ao sair. O detalhe do ingresso é um modal **roteado** (o botão Voltar fecha). Sem framework e sem build.
+
+### Módulos
+| Arquivo | Papel |
+|---|---|
+| `js/app.js` | init, rotas, Início, Ingressos (filtros/seleção/carregamento progressivo), detalhe, privacidade, registro do SW |
+| `js/tickets.js` | **modelo central**: `layoutTicket()` gera operações em unidades 900×300; `renderTicketSVG()` (tela) e `renderTicketCanvas()` (PNG/PDF/impressão) consomem as mesmas operações. Temas, fontes, bordas, adesivos |
+| `js/photos.js` | importação (tipo/tamanho), decodificação com `imageOrientation: 'from-image'`, EXIF (sem GPS), miniatura 480², versão de tela 1600px, `cropRect()` compartilhado, filtros por matriz de cor, cálculo de ppp |
+| `js/editor.js` | rascunho em memória, 4 etapas, recorte, validação, gravação única |
+| `js/database.js` | IndexedDB, migrações versionadas, transações, exclusão segura de fotos |
+| `js/store.js` | estado em memória + configurações/perfil |
+| `js/print.js` | tamanhos, `computeLayout()`, `backSlot()` (duplex), prévia, `window.print()`, PDF (jsPDF), folha de teste |
+| `js/export.js` | PNG/JPEG/stories/post/PDF, Web Share |
+| `js/gallery.js` | Acervo, álbuns, visualizador |
+| `js/profile.js` | perfil, estatísticas, preferências, instalação, créditos, tutorial |
+| `js/backup.js` | ZIP (fflate), validação/sanitização, mesclar/substituir em transação |
+| `js/demo.js` | demonstração (`demo: true`), excluída de backup e estatísticas |
+| `js/ui.js` | card do ingresso e virada 3D |
+| `js/fx.js` | flash, sons Web Audio |
+| `js/art.js`, `js/icons.js` | SVGs próprios |
+| `js/utils.js` | DOM seguro (`el()` usa textContent), datas sem fuso, modais acessíveis, toasts |
+
+### Dependências e versões
+jsPDF 4.2.1 (carregado sob demanda), fflate 0.8.2, exifr 7.1.3 lite, qrcode-generator 2.0.4. Dev: playwright 1.63.0, pdfjs-dist 6.2.108. Node ≥ 18.
+
+## Fluxo dos dados
+Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê EXIF) → rascunho (`draft.newPhotos`) → `saveMemory(memory, newPhotos)` numa transação → evento `lume:data` → `loadAll()` → re-render. Tela: `renderTicketSVG` com recorte em URL de objeto (cache). Saída: `renderTicketCanvas` com a foto **original**.
+
+## Modelo do IndexedDB (banco `lume`, versão 1)
+- `memories` (keyPath `id`; índices `date`, `createdAt`):
+  `{ id, number, title, date 'AAAA-MM-DD', time 'HH:MM', city, location, category (id), description, quote, people[], coverPhotoId, photoIds[], musicUrl, theme, style{font,filter,border,barcode,qr,chrome}, stickers[], crops{photoId:{zoom,cx,cy,rot}}, favorite, demo, createdAt, updatedAt }`
+- `photos` (keyPath `id`): `{ id, blob (original), display (JPEG ≤1600px), thumb (JPEG 480²), type, name, size, width, height (já orientados), takenAt, takenTime, exif{make,model,iso,fNumber,exposureTime,focalLength}, favorite, demo, createdAt }`
+- `albums`: `{ id, name, photoIds[], createdAt }`
+- `categories`: `{ id, name, builtIn, order }` (padrões `cat-0`…`cat-9`)
+- `kv`: `settings`, `profile` (foto como Blob), `memorySeq` (número sequencial das memórias)
+
+### Migrações
+`MIGRATIONS` em `database.js`. Para mudar o esquema: aumente `DB_VERSION`, adicione `MIGRATIONS[n]` e **nunca altere migrações antigas**. O Service Worker não toca no IndexedDB.
+
+## Decisões técnicas e justificativas
+- **Sem build/framework**: o projeto precisa continuar editável no VS Code/GitHub por qualquer pessoa; GitHub Pages serve direto.
+- **Layout único em operações de desenho** (`tickets.js`): garante que tela, PNG e PDF tenham as mesmas proporções, recorte, tema e tipografia. Medição de texto via Canvas após `document.fonts.load`.
+- **Verso espelhado** (canhoto à esquerda), como um papel virado de lado. Na impressão com virada “por cima”, o verso usa `backStub: 'right'`.
+- **Orientação EXIF**: o navegador aplica ao decodificar; nunca giramos de novo pelo EXIF (evita rotação dupla). Rotação manual é guardada em `crops`.
+- **Data sem fuso**: datas são strings `AAAA-MM-DD`; a data EXIF é lida como texto (`reviveValues: false`).
+- **Filtros por matriz de pixels** em vez de `ctx.filter` (Safari não suporta de forma confiável).
+- **PDF**: imagem JPEG a 300 ppp do ingresso posicionada em mm exatos; página complementar vetorial (Helvetica) para textos que não cabem.
+- **Impressão**: folhas `.sheet` em mm + `@page { size: A4 …; margin: 0 }` injetado; orientamos escala 100%.
+- **Backup**: fotos regeneram `display`/`thumb` na restauração; tudo gravado numa única transação.
+- **SW**: navegações *network-first* (pega atualizações), arquivos *cache-first*; recarrega a página apenas quando a pessoa clica em “Atualizar”.
+- **CSP** em `<meta>`: só `self`, `blob:` e `data:` para imagens.
+
+## Estado dos recursos
+**Concluídos e testados (Chromium):** todas as etapas 1–10 do plano — ver lista no README e `TESTES.md`.
+**Parciais:** recorte só da capa; adesivos em posições fixas; “posição da foto” é feita pelo recorte; perfil sem recorte da foto; distribuição na folha sempre alinhada ao topo.
+**Pendentes:** testes em Safari/Firefox e aparelhos reais; impressão física; texto vetorial no ingresso do PDF; HEIC; rascunho persistente após recarregar.
+
+## Erros conhecidos
+- Nenhum erro de console nos testes automatizados.
+- No Safari, `navigator.canShare({files})` pode exigir gesto recente; por isso o arquivo é gerado antes do clique em Compartilhar.
+
+## Tentativas anteriores (o que não funcionou)
+- `exifr` lite com `pick: [...]` lança erro (dicionário ausente no build lite) → usamos blocos `ifd0/exif` sem `pick`.
+- Animar `.reveal .ticket` sobrescrevia o `rotateY(180deg)` do verso → a animação agora é no `.flip`.
+- `clients.claim()` + recarregar em `controllerchange` recarregava a 1ª visita → só recarrega após o pedido de atualização.
+
+## Próximas tarefas
+Ver `ROADMAP.md` e `HANDOFF.md`.

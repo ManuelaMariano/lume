@@ -1,0 +1,22 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [0.1.0] — 2026-12-29
+Primeira versão completa e utilizável.
+
+### Adicionado
+- Identidade visual Y2K: logo “lume.”, estrela cromada, câmera prateada, banner “Nova memória”, barra inferior com 4 abas.
+- IndexedDB com migrações versionadas: memórias, fotos (original + tela + miniatura), álbuns, categorias, perfil e configurações.
+- Editor em 4 etapas com várias fotos, capa, recorte (arrasto, zoom, rotação, teclado), EXIF (orientação e data), validação em pt-BR.
+- Modelo central do ingresso 3:1 (SVG na tela, Canvas no PNG/PDF) com 6 temas, 3 fontes, 6 filtros, 3 bordas, adesivos, código de barras e QR Code local no verso.
+- Tela Ingressos: coluna única, busca, filtros por ano/categoria/favoritos, seleção múltipla, carregamento progressivo, favorito pela estrela.
+- Detalhe com virada 3D, Imprimir em destaque, Editar, Favoritar, Compartilhar, Baixar, Duplicar e Excluir (com confirmação).
+- Impressão: P/M/G/personalizado, A4 retrato/paisagem, margens, espaçamento, cópias, linhas de corte, frente e verso com ajuste da virada, prévia real, `window.print()`, PDF em mm, folha de teste, alerta de ppp.
+- Exportação PNG, JPEG, stories, post e PDF; Web Share API com arquivos.
+- Acervo com álbuns, filtros, visualizador com EXIF (sem GPS).
+- Perfil local, estatísticas, preferências, instalação, tutorial, privacidade, créditos.
+- Backup/restauração ZIP com validação, mesclar/substituir e transação única.
+- Demonstração com dados fictícios separados.
+- PWA com manifesto, ícones, Service Worker com cache versionado e uso offline.
+- 24 testes de aceitação Playwright, checagens estáticas e documentação de continuidade.

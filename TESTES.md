@@ -1,0 +1,64 @@
+# TESTES — lume. v0.1.0
+
+## Ambiente da última execução
+- Data: 2026-12-29
+- Sistema: Linux (contêiner), Node.js 22.24, Playwright 1.63.0
+- Navegador: Google Chrome 159.0.8154.112 (Chromium), sem interface gráfica, fuso America/Sao_Paulo, locale pt-BR
+- Servidor: `tools/serve.mjs` publicando o projeto em `/lume/` (simula o GitHub Pages)
+- Comando: `CHROME_PATH=/usr/bin/google-chrome npm test` (+ `npm run check`)
+
+## Resultado: 24 de 24 testes automatizados passaram — 0 erros de console
+
+| # | Teste | Resultado | Evidência |
+|---|---|---|---|
+| 1 | Primeira visita mostra “Toda coleção começa com uma lembrança.” e tutorial pulável | ✔ | |
+| 2 | Validação em português (título, data, URL `javascript:` recusada, `aria-invalid`) | ✔ | |
+| 3 | JPEG corrompido e TXT recusados com mensagem; nada entra na memória | ✔ | |
+| 4 | EXIF Orientation=6 aplicada uma única vez (seta para cima no recorte) e data 14.09.2026 21:30 sugerida | ✔ | pixels amostrados no canvas |
+| 5 | Criar memória com foto, data, cidade e história; recarregar e confirmar persistência | ✔ | foto gravada 800×1200 (orientada) |
+| 6 | Virar com CSS 3D (`perspective`, `preserve-3d`, `backface-visibility: hidden`) | ✔ | |
+| 7 | Botão Voltar do navegador fecha o detalhe | ✔ | |
+| 8 | Favoritar pela estrela sem abrir detalhes; foco volta ao card após fechar o modal | ✔ | |
+| 9 | Foto de baixa resolução (320×200) gera alerta no editor e na impressão; título limitado a 80 caracteres com aviso de abreviação | ✔ | ~109 ppp no Médio |
+| 10 | Busca por título, filtro por ano e favoritos; ordem do mais recente ao mais antigo | ✔ | |
+| 11 | Duplicar compartilha fotos; excluir o original mantém a foto usada pela cópia | ✔ | contagem no IndexedDB |
+| 12 | Editar ingresso (cidade e tema) preserva os demais dados | ✔ | |
+| 13 | PNG 2700×900, JPEG 2700×900, Stories 1080×1920, Post 1080×1080, PNG com verso 2700×1860; JPEG sem EXIF | ✔ | |
+| 14 | Distribuição na A4: P 2×8=16 (retrato) / 2×5=10 (paisagem); M 1×5 / 1×3; G 1×4 / 1×3; tamanho que não cabe gera erro; nenhum ingresso cortado | ✔ | |
+| 15 | PDF: página A4 (210×297 mm) e ingressos com 90×30, 150×50 e 180×60 mm exatos; frente e verso em páginas intercaladas + página complementar | ✔ | medido com pdf.js |
+| 16 | Diálogo de impressão: prévia com 2 páginas; `window.print()` chamado; folhas de 210 mm e itens de 90 mm; `@page A4 portrait`; `@media print` oculta menus | ✔ | |
+| 17 | Acervo: criar álbum, adicionar foto, ver EXIF (câmera, ISO, f/, 1/125 s) sem GPS, abrir o ingresso pela foto | ✔ | |
+| 18 | Backup ZIP → restaurar num perfil limpo (2 ingressos, 2 fotos, 1 álbum, imagens visíveis); ZIP inválido recusado sem alterar dados | ✔ | |
+| 19 | Demonstração separada (não conta nas estatísticas); barra inferior não cobre o último ingresso | ✔ | |
+| 20 | Sem rolagem horizontal em 320, 390, 768 e 1440 px nas 4 telas | ✔ | capturas em tests/output |
+| 21 | Acessibilidade básica: botões/links com nome, imagens com `alt`, foco visível | ✔ | |
+| 22 | Offline: com o SW ativo, recarregar sem rede abre o app | ✔ | cache `lume-app-0.1.0` |
+| 23 | Manifesto com escopo `./`, `standalone`, ícones e ícone *maskable* acessíveis | ✔ | |
+| 24 | Conteúdo malicioso em título/cidade/história não executa (XSS) | ✔ | |
+
+Checagens estáticas (`npm run check`): sintaxe de todos os módulos, todos os arquivos do cache existem, nenhum CDN.
+
+## Diferença entre teste digital e impressão física
+Os testes 14–16 verificam **digitalmente** que o PDF e a folha HTML têm as medidas certas em milímetros. **Nenhuma impressão em papel foi feita.** Margens físicas, escala do driver e alinhamento do verso dependem da impressora.
+
+## Não testado (pendências reais)
+- Impressão física (P, M, G; frente e verso nas duas viradas; folha de teste com régua de 100 mm).
+- Safari (macOS/iOS) e Firefox — apenas Chromium foi automatizado.
+- Aparelhos reais Android e iPhone, câmera via `capture`, áreas seguras (notch), teclado virtual.
+- Web Share API com arquivos (o Chromium sem interface não oferece) — apenas o caminho de download foi testado.
+- Instalação do PWA (`beforeinstallprompt`) e atualização de versão com o aviso “Atualizar”.
+- Falta de espaço de armazenamento (`QuotaExceededError`) — tratada no código, não provocada em teste.
+- Leitores de tela (VoiceOver, TalkBack, NVDA).
+- Desempenho com centenas de fotos grandes.
+- Publicação real no GitHub Pages (simulada com o servidor local em `/lume/`).
+
+## Como reproduzir uma falha
+1. `ONLY="parte do nome do teste" npm test` roda só os testes correspondentes.
+2. Em falha, a captura vai para `tests/output/falha-N.png` e o detalhe para `tests/output/results.json`.
+3. `DEBUG=1` mostra as mensagens do console do navegador.
+
+## Roteiro manual sugerido (impressão física)
+1. Perfil → Ver demonstração. Abra “Noite de show” → Imprimir → Pequeno, Frente e verso, Pela lateral → **Folha de teste (PDF)**.
+2. Imprima em escala 100%, margens “Nenhuma”. Meça a régua (100 mm). Contra a luz, o círculo do verso deve coincidir com o alvo.
+3. Se não coincidir, troque para “Por cima” e repita.
+4. Imprima o PDF real e confira 9×3 cm com régua; repita para Médio e Grande.

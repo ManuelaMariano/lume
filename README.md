@@ -1,0 +1,121 @@
+<p align="center"><img src="assets/icons/icon-192.png" width="96" alt=""></p>
+
+# lume.
+
+**Para guardar o que o tempo leva.**
+
+O lume. é um diário fotográfico que transforma lembranças em **ingressos digitais colecionáveis e imprimíveis**. Escolha a foto de uma viagem, show, encontro ou aniversário, conte a história e gere um ingresso para guardar, baixar, compartilhar ou imprimir — um ou vários numa folha A4.
+
+Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para lugar nenhum.
+
+| Início | Ingressos | Detalhe | Impressão |
+|---|---|---|---|
+| ![Tela Início](docs/screenshots/inicio.png) | ![Tela Ingressos](docs/screenshots/ingressos.png) | ![Detalhe do ingresso](docs/screenshots/detalhe.png) | ![Configuração de impressão](docs/screenshots/impressao.png) |
+
+| Verso | Editor | Acervo | Computador |
+|---|---|---|---|
+| ![Verso do ingresso](docs/screenshots/verso.png) | ![Editor](docs/screenshots/editor.png) | ![Acervo](docs/screenshots/acervo.png) | ![Versão para computador](docs/screenshots/desktop-ingressos.png) |
+
+> As capturas usam a **demonstração** do app (dados e imagens fictícias geradas por código).
+
+## Funcionalidades (implementadas e testadas)
+
+- **Editor em 4 etapas** — Foto, Informações, Estilo e Revisão. Várias fotos por memória, escolha de capa, recorte com arrasto/zoom/rotação, orientação EXIF correta, sugestão da data de captura, validação em português.
+- **Ingresso 3:1** — foto à esquerda com estrela cromada, título, cidade, data em matriz de pontos, picote, recortes semicirculares e canhoto com código de barras decorativo e número da memória.
+- **Verso** com história, data completa, local, pessoas, música, fotos extras e **QR Code gerado localmente** (aponta só para o link escolhido). Virada em **CSS 3D**.
+- **6 temas** (Purple Dream, Pink Gloss, Blue Pop, Silver Star, Midnight, Lavender), 3 fontes, 6 filtros, 3 bordas, adesivos.
+- **Coleção** em coluna única, do mais recente ao mais antigo, com busca, filtros por ano/categoria/favoritos, seleção múltipla e carregamento progressivo.
+- **Impressão** — Pequeno 9×3 cm, Médio 15×5 cm, Grande 18×6 cm ou personalizado; A4 retrato/paisagem; margens, espaçamento, cópias, linhas de corte; frente e verso com ajuste para a borda de virada; **prévia real da folha**, `window.print()` e **PDF em milímetros**; folha de teste com régua de 100 mm; alerta de resolução (alvo 300 ppp).
+- **Download/compartilhamento** — PNG 2700×900, JPEG, Stories 1080×1920, Post 1080×1080 e PDF; Web Share API quando disponível. As imagens geradas não carregam EXIF nem GPS.
+- **Acervo** — grade 3 colunas no celular, busca, ano, mês, favoritas, álbuns, visualização ampliada com navegação e dados da câmera (sem GPS); abrir o ingresso pela foto ou criar outro a partir dela.
+- **Perfil local** — foto, apelido, biografia, cor favorita, estatísticas reais, preferências de som/animação/flash, espaço usado, instalação, tutorial, privacidade.
+- **Backup ZIP** com fotos originais + JSON versionado; restauração validada com resumo, **mesclar ou substituir**, numa única transação (falhou → nada muda).
+- **PWA** instalável e **offline** depois do primeiro carregamento.
+- **Acessibilidade** — navegação por teclado, foco visível e restaurado, rótulos, mensagens de erro lidas por leitores de tela, `prefers-reduced-motion`.
+
+## Tecnologias
+
+HTML semântico, CSS (sem framework), JavaScript em módulos ES, Canvas API, File API, IndexedDB, Web App Manifest, Service Worker, Web Share API e CSS de impressão. **Sem etapa de build.**
+
+Dependências empacotadas em `vendor/` (sem CDN): jsPDF 4.2.1, fflate 0.8.2, exifr 7.1.3 (lite), qrcode-generator 2.0.4 — todas MIT. Fontes Poppins e Doto (SIL OFL 1.1) em `assets/fonts/`. Detalhes em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Estrutura
+
+```
+lume/
+  index.html              página única
+  manifest.webmanifest    PWA
+  sw.js                   Service Worker (lista gerada por tools/gen-precache.mjs)
+  css/                    main, components, animations, responsive, print
+  js/
+    app.js                inicialização, rotas, telas Início e Ingressos, detalhe
+    tickets.js            MODELO CENTRAL do ingresso (layout → SVG na tela e Canvas no PNG/PDF)
+    editor.js             editor em 4 etapas
+    photos.js             importação, EXIF, miniaturas, recorte e filtros
+    database.js           IndexedDB, migrações, transações
+    store.js              estado em memória
+    print.js              folha A4, prévia, window.print, PDF
+    export.js             PNG, JPEG, stories, post, compartilhamento
+    gallery.js            Acervo e álbuns
+    profile.js            Perfil, preferências, tutorial
+    backup.js             backup/restauração ZIP
+    demo.js, ui.js, fx.js, art.js, icons.js, utils.js
+  vendor/                 bibliotecas locais + licenses/
+  assets/                 fonts, icons, demo
+  tools/                  servidor local, gerador do cache, checagens, scripts de imagens
+  tests/                  testes Playwright, fixtures
+  docs/                   capturas e referências visuais
+```
+
+## Rodar no computador (VS Code)
+
+O app precisa de um servidor HTTP: **abrir o `index.html` direto (file://) não habilita o Service Worker** e pode bloquear os módulos.
+
+1. Instale o [Node.js](https://nodejs.org) 18 ou mais novo.
+2. Abra a pasta `lume` no VS Code e, no terminal:
+   ```bash
+   npm start
+   ```
+3. Acesse **http://localhost:8080/lume/** (o servidor imita o subdiretório do GitHub Pages).
+
+Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e acesse `http://localhost:8000/lume/`, ou a extensão *Live Server* do VS Code.
+
+### Testes
+
+```bash
+npm install                                    # instala playwright e pdfjs-dist (dev)
+npx playwright install chromium                # navegador de teste (uma vez)
+npm test                                       # 24 testes de aceitação
+npm run check                                  # checagens rápidas sem navegador
+```
+Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).
+
+## Publicar no GitHub Pages
+
+1. Crie o repositório `lume` na sua conta e envie os arquivos (`git push`).
+2. Em **Settings → Pages**, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`.
+3. O site ficará em `https://SEU-USUARIO.github.io/lume/`.
+
+Todos os caminhos são relativos e o Service Worker usa escopo `./`, então funciona no subdiretório. **A cada nova versão**, aumente `VERSION` em `sw.js` e rode `npm run precache` antes do commit, para que as pessoas recebam a atualização.
+
+## Privacidade
+
+As memórias ficam no **IndexedDB deste navegador**. Não há conta, rastreadores, uploads automáticos ou serviços externos. Trocar de aparelho, usar navegação privada ou limpar os dados do site pode apagar tudo — **faça backups pelo Perfil**. Veja [PRIVACY.md](PRIVACY.md).
+
+## Limitações conhecidas
+
+- No PDF, o ingresso é uma imagem de 300 ppp (o texto não é vetorial); só a página complementar de textos longos é vetorial.
+- HEIC não é aceito (o Safari do iPhone normalmente converte para JPEG ao escolher a foto).
+- O rascunho do editor sobrevive à navegação dentro do app, mas não a recarregar a página.
+- O recorte é ajustável apenas para a foto de capa; fotos extras do verso usam enquadramento central.
+- Testado automaticamente só no Chromium. Safari, Firefox, aparelhos reais e impressão física ainda precisam de teste manual (lista em [TESTES.md](TESTES.md)).
+
+## Melhorias futuras
+
+Veja [ROADMAP.md](ROADMAP.md). Para continuar o desenvolvimento, comece por [HANDOFF.md](HANDOFF.md).
+
+## Créditos
+
+Ilustrações (logo, estrela cromada, câmera), ícones, sons sintetizados e imagens de demonstração foram criados por código para este projeto, sem material de terceiros. Fontes e bibliotecas: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+**Licença do código:** ainda não definida (`UNLICENSED` no `package.json`). Escolha uma — por exemplo MIT — antes de publicar, se quiser permitir reuso.
