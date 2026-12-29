@@ -33,7 +33,7 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 | Versão | Disponibilidade |
 | --- | --- |
 | Web e aplicativo instalável pelo navegador | [manuelamariano.github.io/lume](https://manuelamariano.github.io/lume/) — testado automaticamente no Chromium; testes em celular real ainda pendentes ([TESTES.md](TESTES.md)). |
-| Código-fonte | [Baixar ZIP do `main`](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) · versões marcadas em [Tags](https://github.com/ManuelaMariano/lume/tags) (ex.: [v0.2.0](https://github.com/ManuelaMariano/lume/archive/refs/tags/v0.2.0.zip)) · ou `git clone https://github.com/ManuelaMariano/lume.git` |
+| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.2.0) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
 | Android · APK | Planejado para uma segunda etapa. Nenhum instalador publicado. |
 
 <!-- Quando existir uma release assinada com o arquivo lume.apk, incluir [Baixar APK](https://github.com/ManuelaMariano/lume/releases/latest/download/lume.apk) -->
