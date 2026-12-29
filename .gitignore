@@ -1,0 +1,12 @@
+node_modules/
+tests/output/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+# Nunca versione backups pessoais ou fotos reais
+lume-backup-*.zip
+private/

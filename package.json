@@ -1,0 +1,19 @@
+{
+  "name": "lume",
+  "version": "0.1.0",
+  "description": "lume. — diário fotográfico que transforma lembranças em ingressos colecionáveis e imprimíveis.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node tests/e2e.mjs",
+    "precache": "node tools/gen-precache.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "6.2.108",
+    "playwright": "1.63.0"
+  },
+  "engines": { "node": ">=18" }
+}
