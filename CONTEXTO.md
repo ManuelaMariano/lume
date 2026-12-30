@@ -1,4 +1,4 @@
-# CONTEXTO — lume. (v0.3.0)
+# CONTEXTO — lume. (v0.3.1)
 
 Documento para quem continuar o projeto sem acesso à conversa original.
 
@@ -71,7 +71,7 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 - **Impressão**: folhas `.sheet` em mm + `@page { size: A4 …; margin: 0 }` injetado; orientamos escala 100%.
 - **Guarda dos dados**: sem servidor, a proteção é o backup. `openBackupDialog()` gera o ZIP antes do clique (o Web Share exige gesto recente) e oferece compartilhar ou baixar; `backupStatus()` decide o lembrete. GitHub como armazenamento foi avaliado e descartado para o público geral (exige conta e token); a sincronização planejada é com Google Drive `appDataFolder`.
 - **Backup**: fotos regeneram `display`/`thumb` na restauração; tudo gravado numa única transação.
-- **SW**: navegações *network-first* (pega atualizações), arquivos *cache-first*; recarrega a página apenas quando a pessoa clica em “Atualizar”.
+- **SW**: navegações *network-first* (pega atualizações), arquivos *cache-first*; só a página do app com resposta válida vira cópia offline; recarrega a página apenas quando a pessoa clica em “Atualizar”.
 - **CSP** em `<meta>`: só `self`, `blob:` e `data:` para imagens.
 
 ## Estado dos recursos

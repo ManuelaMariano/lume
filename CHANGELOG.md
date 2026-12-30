@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.1] — 2026-12-30
+### Segurança
+- fflate 0.8.4: um ZIP malformado travava a aba ao restaurar ([GHSA-px8p-9vwx-vf98](https://github.com/advisories/GHSA-px8p-9vwx-vf98)). Agora é recusado com mensagem.
+- O Service Worker só guarda a própria página do app como cópia offline. Antes, abrir um endereço inexistente dentro de `/lume/` substituía o app sem internet.
+- `npm start` escuta só neste computador (use `HOST=0.0.0.0` para testar no celular), não serve pastas ocultas e não cai com endereço inválido.
+
+### Adicionado
+- Aviso, ao fazer backup, de que as fotos originais podem conter o local gravado pela câmera.
+
+### Alterado
+- Mesclar um backup mantém as fotos e categorias que já existem com o mesmo ID; só os itens novos entram.
+
 ## [0.3.0] — 2026-12-30
 ### Adicionado
 - Etapa Estilo em três grupos: **Cores**, **Texturas** e **Enfeites**. O formato do ingresso, o verso e o recorte da foto não mudam.

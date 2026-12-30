@@ -1,4 +1,15 @@
-# TESTES — lume. v0.3.0
+# TESTES — lume. v0.3.1
+
+## Segurança (2026-12-30, branch `correcoes-seguranca`)
+Mesmo ambiente da seção abaixo. `npm run check` sem falhas; `npm test`: **45 de 45** (40 anteriores + 5 novos em `tests/seguranca.mjs`). Os 5 novos falham na v0.3.0.
+
+| Verificação | Resultado |
+|---|---|
+| ZIP malformado é recusado sem travar | ✔ |
+| Mesclar mantém foto e categoria existentes e traz as novas | ✔ |
+| Endereço inexistente e outro arquivo não substituem a cópia offline | ✔ |
+| Aviso de localização no diálogo de backup | ✔ |
+| Servidor local: só 127.0.0.1, `.git` recusado, endereço inválido responde 400 | ✔ |
 
 ## Etapa Estilo Y2K (2026-12-30, branch `estilo-y2k`)
 Ambiente: Linux (contêiner), Node.js 22, Playwright 1.63.0, Chromium sem interface. `npm run check` sem falhas; `npm test`: **40 de 40** (25 anteriores + 15 novos em `tests/estilo.mjs`), 0 erros de console.

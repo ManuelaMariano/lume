@@ -33,7 +33,7 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 | Versão | Disponibilidade |
 | --- | --- |
 | Web e aplicativo instalável pelo navegador | [manuelamariano.github.io/lume](https://manuelamariano.github.io/lume/) — testado automaticamente no Chromium; testes em celular real ainda pendentes ([TESTES.md](TESTES.md)). |
-| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.3.0) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
+| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.3.1) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
 | Android · APK | Planejado para uma segunda etapa. Nenhum instalador publicado. |
 
 <!-- Quando existir uma release assinada com o arquivo lume.apk, incluir [Baixar APK](https://github.com/ManuelaMariano/lume/releases/latest/download/lume.apk) -->
@@ -111,7 +111,7 @@ Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e
 ```bash
 npm install                                    # instala playwright e pdfjs-dist (dev)
 npx playwright install chromium                # navegador de teste (uma vez)
-npm test                                       # 40 testes de aceitação, em 3 processos paralelos
+npm test                                       # 45 testes de aceitação, em 4 processos paralelos
 npm run check                                  # checagens rápidas sem navegador
 ```
 Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).
