@@ -10,7 +10,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = `${ROOT}tests/output/`;
 const FX = `${ROOT}tests/fixtures/`;
 mkdirSync(OUT, { recursive: true });
-const PORT = 8123;
+const PORT = Number(process.env.PORT) || 8123;
 const URL0 = `http://localhost:${PORT}/lume/`;
 const server = await startServer(PORT);
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] });
@@ -25,7 +25,7 @@ async function test(name, fn) {
   catch (e) {
     results.push({ name, ok: false, ms: Date.now() - t0, error: String(e.message || e).split('\n')[0] });
     console.log(`✘ ${name}\n   ${String(e.message || e).split('\n')[0]}`);
-    try { await globalThis.__page?.screenshot({ path: `${OUT}falha-${results.length}.png` }); } catch {}
+    try { await globalThis.__page?.screenshot({ path: `${OUT}falha-${process.env.PART || 'e2e'}-${results.length}.png` }); } catch {}
   }
 }
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
@@ -485,7 +485,7 @@ await test('Segurança: conteúdo do usuário tratado como texto (sem XSS)', asy
 });
 
 assert(true);
-writeFileSync(OUT + 'results.json', JSON.stringify({ when: new Date().toISOString(), browser: browser.version(), results, consoleErrors: [...new Set(consoleErrors)] }, null, 2));
+writeFileSync(`${OUT}results${process.env.PART ? '-' + process.env.PART : ''}.json`, JSON.stringify({ when: new Date().toISOString(), browser: browser.version(), results, consoleErrors: [...new Set(consoleErrors)] }, null, 2));
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} testes passaram. Erros de console: ${new Set(consoleErrors).size}`);
 if (consoleErrors.length) console.log([...new Set(consoleErrors)].slice(0, 10).join('\n'));
