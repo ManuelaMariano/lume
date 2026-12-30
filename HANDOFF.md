@@ -1,9 +1,9 @@
 # HANDOFF — próximo desenvolvedor
 
-**Versão:** 0.3.0 (2026-12-30), na branch `estilo-y2k`, **aguardando aprovação da autora antes de ir para a `main`** · **Estado:** cores, texturas e enfeites Y2K na etapa Estilo; 40/40 testes automatizados passando no Chromium.
+**Versão:** 0.3.0 (2026-12-30), aprovada pela autora em 2026-12-30 e levada para a `main` · **Estado:** cores, texturas e enfeites Y2K na etapa Estilo; 40/40 testes automatizados passando no Chromium.
 
 ## Ponto exato de parada
-Todas as 10 etapas do plano foram implementadas: identidade e navegação, IndexedDB, editor, coleção/detalhe, impressão/PDF/download, acervo/álbuns/perfil, backup, PWA/offline, animações/acessibilidade/responsividade, testes e documentação. O repositório é `ManuelaMariano/lume`. A `main` alimenta o site: não junte a `estilo-y2k` sem o aval da autora. `node tests/comparacao.mjs` gera a comparação visual (original + quatro combinações).
+Todas as 10 etapas do plano foram implementadas: identidade e navegação, IndexedDB, editor, coleção/detalhe, impressão/PDF/download, acervo/álbuns/perfil, backup, PWA/offline, animações/acessibilidade/responsividade, testes e documentação. O repositório é `ManuelaMariano/lume`. A `main` alimenta o site: trabalhe em branch e peça o aval da autora antes de juntar. `node tests/comparacao.mjs` gera a comparação visual (original + quatro combinações).
 
 ## Como rodar
 ```bash

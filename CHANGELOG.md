@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
-## [0.3.0] — 2026-12-30 (em aprovação, ainda não publicada)
+## [0.3.0] — 2026-12-30
 ### Adicionado
 - Etapa Estilo em três grupos: **Cores**, **Texturas** e **Enfeites**. O formato do ingresso, o verso e o recorte da foto não mudam.
 - 12 paletas novas; “Ajustar cores” para fundo, canhoto, borda, texto e detalhes; conta-gotas da foto calculado no aparelho; aviso e correção de texto com pouco contraste; “Voltar às cores do tema”.
