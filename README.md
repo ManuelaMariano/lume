@@ -102,6 +102,8 @@ O app precisa de um servidor HTTP: **abrir o `index.html` direto (file://) não 
    ```
 3. Acesse **http://localhost:8080/lume/** (o servidor imita o subdiretório do GitHub Pages).
 
+Por padrão, só o seu computador acessa esse servidor. Para testar no celular pela mesma rede Wi-Fi, use `HOST=0.0.0.0 npm start` (no PowerShell: `$env:HOST='0.0.0.0'; npm start`) e feche-o ao terminar.
+
 Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e acesse `http://localhost:8000/lume/`, ou a extensão *Live Server* do VS Code.
 
 ### Testes
