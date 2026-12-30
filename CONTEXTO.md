@@ -40,7 +40,7 @@ SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/pr
 | `js/utils.js` | DOM seguro (`el()` usa textContent), datas sem fuso, modais acessíveis, toasts |
 
 ### Dependências e versões
-jsPDF 4.2.1 (carregado sob demanda), fflate 0.8.2, exifr 7.1.3 lite, qrcode-generator 2.0.4. Dev: playwright 1.63.0, pdfjs-dist 6.2.108. Node ≥ 18.
+jsPDF 4.2.1 (carregado sob demanda), fflate 0.8.4, exifr 7.1.3 lite, qrcode-generator 2.0.4. Dev: playwright 1.63.0, pdfjs-dist 6.2.108. Node ≥ 18.
 
 ## Fluxo dos dados
 Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê EXIF) → rascunho (`draft.newPhotos`) → `saveMemory(memory, newPhotos)` numa transação → evento `lume:data` → `loadAll()` → re-render. Tela: `renderTicketSVG` com recorte em URL de objeto (cache). Saída: `renderTicketCanvas` com a foto **original**.

@@ -5,7 +5,7 @@ Todas as dependências estão copiadas localmente (sem CDN). Textos completos da
 | Componente | Versão | Arquivo no projeto | Licença | Origem |
 |---|---|---|---|---|
 | jsPDF | 4.2.1 | `vendor/jspdf.umd.min.js` | MIT — `vendor/licenses/jspdf-MIT.txt` | npm `jspdf` |
-| fflate | 0.8.2 | `vendor/fflate.js` (build ESM para navegador) | MIT — `vendor/licenses/fflate-MIT.txt` | npm `fflate` |
+| fflate | 0.8.4 | `vendor/fflate.js` (build ESM para navegador) | MIT — `vendor/licenses/fflate-MIT.txt` | npm `fflate` |
 | exifr (lite) | 7.1.3 | `vendor/exifr-lite.js` | MIT — `vendor/licenses/exifr-MIT.txt` | npm `exifr` |
 | qrcode-generator | 2.0.4 | `vendor/qrcode.js` | MIT — `vendor/licenses/qrcode-generator-MIT.txt` | npm `qrcode-generator` (Kazuhiko Arase) |
 | Poppins | @fontsource/poppins 5.x | `assets/fonts/poppins-*.woff2` | SIL OFL 1.1 — `vendor/licenses/OFL-Poppins.txt` | The Poppins Project Authors |

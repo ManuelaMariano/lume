@@ -130,7 +130,7 @@ function credits() {
       el('li', {}, 'Poppins — The Poppins Project Authors (Indian Type Foundry), SIL Open Font License 1.1'),
       el('li', {}, 'Doto — The Doto Project Authors, SIL Open Font License 1.1'),
       el('li', {}, 'jsPDF 4.2.1 — MIT'),
-      el('li', {}, 'fflate 0.8.2 — MIT'),
+      el('li', {}, 'fflate 0.8.4 — MIT'),
       el('li', {}, 'exifr 7.1.3 — MIT'),
       el('li', {}, 'qrcode-generator 2.0.4 (Kazuhiko Arase) — MIT. “QR Code” é marca registrada da DENSO WAVE.')),
     el('p', { class: 'field__hint' }, 'Os textos completos das licenças estão na pasta vendor/licenses do código-fonte.')) });

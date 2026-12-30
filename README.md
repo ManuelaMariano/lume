@@ -61,7 +61,7 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 
 HTML semântico, CSS (sem framework), JavaScript em módulos ES, Canvas API, File API, IndexedDB, Web App Manifest, Service Worker, Web Share API e CSS de impressão. **Sem etapa de build.**
 
-Dependências empacotadas em `vendor/` (sem CDN): jsPDF 4.2.1, fflate 0.8.2, exifr 7.1.3 (lite), qrcode-generator 2.0.4 — todas MIT. Fontes Poppins e Doto (SIL OFL 1.1) em `assets/fonts/`. Detalhes em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Dependências empacotadas em `vendor/` (sem CDN): jsPDF 4.2.1, fflate 0.8.4, exifr 7.1.3 (lite), qrcode-generator 2.0.4 — todas MIT. Fontes Poppins e Doto (SIL OFL 1.1) em `assets/fonts/`. Detalhes em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Estrutura
 
