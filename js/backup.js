@@ -44,7 +44,7 @@ export async function buildBackup() {
   files['data/profile.json'] = json(profile);
   files['data/settings.json'] = json({ ...state.settings, memorySeq: await kvGet('memorySeq', 0) });
   files['manifest.json'] = json({ app: 'lume', kind: 'backup', format: BACKUP_FORMAT, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), counts: { memories: mems.length, photos: photos.length, albums: state.albums.length } });
-  files['LEIA-ME.txt'] = strToU8('Backup do lume.\nEste arquivo contém suas fotos originais e os dados dos seus ingressos.\nPara restaurar: abra o lume., vá em Perfil → Restaurar backup e escolha este ZIP.\nGuarde-o em local seguro.\n');
+  files['LEIA-ME.txt'] = strToU8('Backup do lume.\nEste arquivo contém suas fotos originais e os dados dos seus ingressos.\nAs fotos podem conter o local e a data gravados pela câmera: não envie este arquivo a outras pessoas.\nPara restaurar: abra o lume., vá em Perfil → Restaurar backup e escolha este ZIP.\nGuarde-o em local seguro.\n');
   const zipped = zipSync(files, { level: 6 });
   return { blob: new Blob([zipped], { type: 'application/zip' }), filename: `lume-backup-${todayISO()}.zip`, counts: { memories: mems.length, photos: photos.length } };
 }
@@ -76,6 +76,7 @@ export async function openBackupDialog() {
   const actions = el('div', { class: 'stack' });
   const modal = openModal({ title: 'Guardar uma cópia', size: 'sm', content: el('div', { class: 'stack' },
     el('p', {}, 'O backup junta todas as suas fotos originais e ingressos num único arquivo. Guarde-o fora deste aparelho — por exemplo no Google Drive, no iCloud ou mandando para você mesma.'),
+    el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('info') }), el('span', {}, 'As fotos vão como foram tiradas e podem conter o local e a data gravados pela câmera. Envie o arquivo só para você. Para mostrar um ingresso a alguém, use “Compartilhar” no próprio ingresso.')),
     status, actions) });
   let pack;
   try { pack = await buildBackup(); } catch (e) { status.textContent = e.message || 'Não foi possível gerar o backup.'; status.className = 'field__error'; return; }

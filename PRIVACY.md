@@ -12,7 +12,7 @@
 Trocar de aparelho ou de navegador, usar navegação privada, limpar os dados do site ou desinstalar o app pode apagar as memórias. **Faça backups periódicos.**
 
 ## Como exportar
-Perfil → **Baixar backup (ZIP)**. O arquivo contém as fotos originais, os dados em JSON e um manifesto versionado. Guarde-o em local seguro — ele contém suas fotos.
+Perfil → **Baixar backup (ZIP)**. O arquivo contém as fotos originais, os dados em JSON e um manifesto versionado. Guarde-o em local seguro e não o envie a outras pessoas: as fotos vão como foram tiradas e podem conter data, câmera e **localização (GPS)**. Para mostrar um ingresso a alguém, use Compartilhar ou Baixar no próprio ingresso.
 
 ## Como restaurar
 Perfil → **Restaurar backup** → escolha o ZIP → confira o resumo → **Mesclar** ou **Substituir**. Se a restauração falhar, a coleção atual permanece intacta.

@@ -337,7 +337,7 @@ function renderPrivacy(sec) {
       el('li', {}, 'Coordenadas de GPS das fotos nunca são lidas nem exibidas.'),
       el('li', {}, 'Links de música abrem páginas externas, que têm as próprias políticas.')),
     el('h3', {}, 'Como exportar'),
-    el('p', {}, 'Em Perfil → Backup, baixe um arquivo ZIP com fotos e ingressos. Guarde-o com cuidado: ele contém suas fotos originais.'),
+    el('p', {}, 'Em Perfil → Backup, baixe um arquivo ZIP com fotos e ingressos. Guarde-o com cuidado: ele contém suas fotos originais, que podem ter o local gravado pela câmera.'),
     el('h3', {}, 'Como excluir'),
     el('p', {}, 'Em Perfil → Apagar todos os dados. Você também pode limpar os dados do site nas configurações do navegador.'),
     el('a', { class: 'btn btn--ghost', href: '#/perfil' }, 'Voltar ao perfil')));
