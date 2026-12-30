@@ -6,6 +6,10 @@ import { formatDateDots, formatDateLong, hashString, seededRandom, safeHttpUrl, 
 import { STAR_PATH } from './art.js';
 import qrcode from '../vendor/qrcode.js';
 import { croppedPhotoURL, getBitmap, renderCroppedPhoto, DEFAULT_CROP } from './photos.js';
+import { isHex, mix, contrast, readable, isDark } from './color.js';
+import { sceneToSVG, sceneToCanvas } from './scene.js';
+import { textureNodes, TEXTURES, TEXTURE_AREAS, DEFAULT_INTENSITY } from './textures.js';
+import { sanitizeDecor, decorNodes, decorMatrix, settle } from './decor.js';
 
 export const TW = 900, TH = 300; // unidades do ingresso
 export const PHOTO_ASPECT = 448 / 276;
@@ -17,7 +21,49 @@ export const THEMES = {
   'silver-star': { name: 'Silver Star', paper: '#E4E4EC', paperBack: '#F0F0F5', stub: '#FFFFFF', border: '#6E6E82', ink: '#1F1F2B', accent: '#56566A', soft: '#8A8AA0' },
   midnight: { name: 'Midnight', paper: '#2A0A3E', paperBack: '#1E062D', stub: '#F2EAFF', border: '#931DDB', ink: '#F2EAFF', accent: '#C9A2FF', soft: '#B57BFF', stubInk: '#330047' },
   lavender: { name: 'Lavender', paper: '#F2EAFF', paperBack: '#F8F3FF', stub: '#FFFFFF', border: '#931DDB', ink: '#330047', accent: '#7209B7', soft: '#931DDB' },
+  // Paletas da cartela Y2K (v0.3). `detail` colore pino, picote e número; nos temas acima esses itens seguem o original.
+  chiclete: { name: 'Chiclete', paper: '#FFD6ED', paperBack: '#FFE9F5', stub: '#FFF5FB', border: '#DD157D', ink: '#5A0033', accent: '#C00F6B', soft: '#DD157D', detail: '#DD157D', stubInk: '#5A0033' },
+  'uva-eletrica': { name: 'Uva Elétrica', paper: '#8427FF', paperBack: '#EBD6FF', stub: '#EBD6FF', border: '#5310B8', ink: '#FFFFFF', inkBack: '#2E0A66', accent: '#6A14DB', soft: '#EBD6FF', detail: '#EBD6FF', stubInk: '#3A0A85' },
+  'ceu-de-gel': { name: 'Céu de Gel', paper: '#C2E8FF', paperBack: '#E0F3FF', stub: '#F4FBFF', border: '#2549E9', ink: '#0B1C6B', accent: '#2549E9', soft: '#2549E9', detail: '#2549E9', stubInk: '#0B1C6B' },
+  cereja: { name: 'Cereja', paper: '#81002D', paperBack: '#FFE6F0', stub: '#FFD4E7', border: '#540019', ink: '#FFEAF3', inkBack: '#4A0019', accent: '#81002D', soft: '#FFD4E7', detail: '#FFD4E7', stubInk: '#81002D' },
+  piscina: { name: 'Água de Piscina', paper: '#55E4DF', paperBack: '#D3F8F6', stub: '#EFFFFE', border: '#00435C', ink: '#00303F', accent: '#00435C', soft: '#00435C', detail: '#00435C', stubInk: '#00435C' },
+  'cyber-lime': { name: 'Cyber Lime', paper: '#C5FF36', paperBack: '#EEFFC4', stub: '#151318', border: '#151318', ink: '#151318', accent: '#3E5200', soft: '#151318', detail: '#151318', stubInk: '#C5FF36' },
+  pessego: { name: 'Pêssego Pop', paper: '#FFD4B5', paperBack: '#FFEBDD', stub: '#FFF8F2', border: '#FF6259', ink: '#5C1A12', accent: '#B8322A', soft: '#FF6259', detail: '#D9433A', stubInk: '#5C1A12' },
+  menta: { name: 'Menta', paper: '#CCF7DD', paperBack: '#E7FCEF', stub: '#F8FFFA', border: '#155B53', ink: '#0E3F39', accent: '#155B53', soft: '#155B53', detail: '#155B53', stubInk: '#0E3F39' },
+  perola: { name: 'Pérola', paper: '#FFFDF7', paperBack: '#FFFEFB', stub: '#BEAEF8', border: '#BEAEF8', ink: '#3B2A7A', accent: '#6A50CC', soft: '#BEAEF8', detail: '#8E78EA', stubInk: '#2A1C5E' },
+  grafite: { name: 'Grafite', paper: '#24242C', paperBack: '#EDEEF6', stub: '#DFE1EF', border: '#8D90A8', ink: '#F5F6FC', inkBack: '#24242C', accent: '#4A4B60', soft: '#DFE1EF', detail: '#DFE1EF', stubInk: '#24242C' },
+  'pink-noturno': { name: 'Pink Noturno', paper: '#17101E', paperBack: '#FFE3F5', stub: '#FF54C3', border: '#FF54C3', ink: '#FFE9F7', inkBack: '#17101E', accent: '#B01380', soft: '#FF54C3', detail: '#FF54C3', stubInk: '#17101E' },
+  'por-do-sol': { name: 'Pôr do Sol', paper: '#FF995B', paperBack: '#FFE4D3', stub: '#FFEFE4', border: '#D5268B', ink: '#4A0A2E', accent: '#B31671', soft: '#D5268B', detail: '#A3125F', stubInk: '#4A0A2E' },
 };
+/** Cores que a pessoa pode trocar uma a uma em “Ajustar cores”. */
+export const COLOR_PARTS = { paper: 'Fundo', stub: 'Canhoto', border: 'Borda', ink: 'Texto', accent: 'Detalhes' };
+
+/** Cores finais do ingresso: tema + ajustes. Sem ajustes, devolve o tema exatamente como foi definido. */
+export function resolveColors(m) {
+  const th = Object.hasOwn(THEMES, m.theme) ? THEMES[m.theme] : THEMES['purple-dream'], c = m.style?.colors;
+  const own = Object.fromEntries(Object.keys(COLOR_PARTS).filter((k) => isHex(c?.[k])).map((k) => [k, c[k].toUpperCase()]));
+  if (!Object.keys(own).length) return th;
+  const out = { ...th, ...own };
+  if (own.paper) out.paperBack = mix(own.paper, '#FFFFFF', isDark(own.paper) ? 0.9 : 0.5);
+  // Quem não foi escolhido à mão acompanha o fundo novo, para o texto continuar legível.
+  if (!own.ink) out.ink = readable(th.ink, out.paper);
+  out.inkBack = readable(own.ink || th.inkBack || th.ink, out.paperBack);
+  if (own.accent) { out.soft = own.accent; out.detail = own.accent; } else if (own.paper) out.detail = readable(th.detail || th.ink, out.paper, 3);
+  out.accent = readable(out.accent, out.paperBack);
+  if (own.stub) out.stubInk = readable(th.stubInk || '#111111', own.stub, 7);
+  return out;
+}
+/** O texto escolhido tem contraste suficiente sobre o papel? */
+export function lowContrast(m) { const c = resolveColors(m); return contrast(c.ink, c.paper) < 4.5; }
+
+/** Semente fixa do ingresso: os brilhos ficam no mesmo lugar ao reabrir e ao imprimir. */
+export const seedOf = (m) => (Number.isInteger(m.seed) && m.seed > 0 ? m.seed : hashString(m.id || 'lume'));
+/** Acabamento válido ou null (liso). */
+export function textureOf(m) {
+  const t = m.style?.texture;
+  if (!t || t.kind === 'none' || !Object.hasOwn(TEXTURES, t.kind)) return null;
+  return { kind: t.kind, intensity: typeof t.intensity === 'number' && Number.isFinite(t.intensity) ? Math.min(100, Math.max(5, Math.round(t.intensity))) : DEFAULT_INTENSITY, area: Object.hasOwn(TEXTURE_AREAS, t.area) ? t.area : 'both' };
+}
 export const FONTS = {
   poppins: { label: 'Clássica', family: 'Poppins', weight: 800, style: 'normal' },
   italic: { label: 'Itálica', family: 'Poppins', weight: 800, style: 'italic' },
@@ -114,12 +160,14 @@ function qrMatrix(url) {
  * Cada lado é uma lista de operações de desenho em unidades 900×300.
  */
 export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
-  const th = THEMES[m.theme] || THEMES['purple-dream'];
+  const th = resolveColors(m);
   const st = { font: 'poppins', filter: 'none', border: 'regular', barcode: true, qr: true, chrome: true, ...(m.style || {}) };
   const tf = FONTS[st.font] || FONTS.poppins;
   const bw = (BORDERS[st.border] || BORDERS.regular).w;
   const warnings = [];
   const stubInk = th.stubInk || '#111111';
+  // Nas paletas novas o canhoto pode ter a cor da borda; nesse caso a marca usa a tinta do canhoto.
+  const brandInk = th.detail && contrast(th.border, th.stub) < 3 ? stubInk : th.border;
 
   // ----- FRENTE -----
   const F = [];
@@ -131,6 +179,8 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
   if (stickers.includes('sparkles')) { F.push({ t: 'star', x: 392, y: 214, size: 44, chrome: st.chrome, color: th.paper }); F.push({ t: 'star', x: 370, y: 250, size: 22, chrome: st.chrome, color: th.paper }); }
   if (stickers.includes('heart')) F.push({ t: 'icon', name: 'heart', x: 694, y: 20, size: 28, color: th.soft, fill: th.soft });
 
+  const guard = []; // caixas de texto e códigos: nada de enfeite por cima, nem partículas de textura por baixo
+  const detail = th.detail || th.ink;
   const x0 = 488, maxW = 756 - x0;
   const title = (m.title || 'Sem título').trim();
   const sizes = tf.family === 'Doto' ? [50, 44, 38, 33, 29, 25] : [64, 58, 52, 46, 40, 35, 31, 27];
@@ -155,32 +205,64 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
   const blockH = tl.length * lh + (place ? 18 + 30 : 0) + (dateTxt ? (place ? 12 : 20) + 34 : 0);
   let y = (TH - blockH) / 2 + tsize * 0.8;
   tl.forEach((line, i) => F.push({ t: 'text', x: x0, y: y + i * lh, text: line, font: tfont, fill: th.ink }));
+  tl.forEach((line, i) => guard.push({ x: x0 - 2, y: y + i * lh - tsize * 0.76, w: measure(line, tfont) + 6, h: tsize * 1.02 }));
   y += (tl.length - 1) * lh;
   if (place) {
     y += 18 + 28;
-    F.push({ t: 'icon', name: 'pin', x: x0 - 2, y: y - 24, size: 29, color: th.ink });
+    F.push({ t: 'icon', name: 'pin', x: x0 - 2, y: y - 24, size: 29, color: detail });
     const c = ellipsize(place, cityF, maxW - 36);
     F.push({ t: 'text', x: x0 + 36, y, text: c.text, font: cityF, fill: th.ink });
+    guard.push({ x: x0 - 2, y: y - 25, w: measure(c.text, cityF) + 42, h: 33 });
   }
   if (dateTxt) {
     y += (place ? 12 : 20) + 34;
     // Data em matriz de pontos; os separadores são desenhados como pontos redondos (legíveis em qualquer tamanho).
     let dx = x0;
+    const dy = y;
     dateTxt.split('.').forEach((part, i, arr) => {
       F.push({ t: 'text', x: dx, y, text: part, font: dateF, fill: th.ink, opacity: 0.88 });
       dx += measure(part, dateF);
       if (i < arr.length - 1) { F.push({ t: 'dot', x: dx + 6, y: y - 3, r: 3, fill: th.ink, opacity: 0.88 }); dx += 13; }
     });
+    guard.push({ x: x0 - 2, y: dy - 26, w: dx - x0 + 6, h: 31, date: true });
   }
-  F.push({ t: 'perf', x: perfF, y1: 22, y2: 278, color: th.border });
+  F.push({ t: 'perf', x: perfF, y1: 22, y2: 278, color: th.detail || th.border });
   if (st.barcode) F.push({ t: 'barcode', x: 790, w: 74, bars: barcodeBars(m.id, 26, 248), color: stubInk });
-  else F.push({ t: 'text', x: 832, y: 160, text: 'lume.', font: { family: 'Poppins', weight: 800, style: 'italic', size: 34 }, fill: th.border, anchor: 'middle' });
+  else F.push({ t: 'text', x: 832, y: 160, text: 'lume.', font: { family: 'Poppins', weight: 800, style: 'italic', size: 34 }, fill: brandInk, anchor: 'middle' });
   F.push({ t: 'text', x: 880, y: 232, text: memoryCode(m), font: { family: 'Doto', weight: 900, size: 13, style: 'normal', ls: 1.5 }, fill: stubInk, anchor: 'middle', rotate: -90, opacity: 0.75 });
+
+  // Acabamento: entra logo depois do papel, portanto atrás da foto, dos textos e do código de barras.
+  const tex = textureOf(m);
+  const codeW = measure(memoryCode(m), { family: 'Doto', weight: 900, size: 13, style: 'normal', ls: 1.5 });
+  const codes = [st.barcode ? { x: 788, y: 24, w: 78, h: 252 } : { x: 784, y: 130, w: 96, h: 42 }, { x: 872, y: 230 - codeW / 2, w: 16, h: codeW + 4 }];
+  if (tex) {
+    const nodes = [], seed = seedOf(m), opt = { accent: th.accent === th.paper ? th.border : (th.detail || th.accent), intensity: tex.intensity, seed };
+    if (tex.area !== 'stub') {
+      const bx = Math.max(...guard.map((b) => b.x + b.w)), y0 = Math.min(...guard.map((b) => b.y)), y1 = Math.max(...guard.map((b) => b.y + b.h));
+      // O papel aparece em volta da foto e na coluna do texto.
+      const veils = [{ x: x0, y: y0, w: bx - x0, h: y1 - y0 }], photo = { x: 17, y: 17, w: 438, h: 266 };
+      nodes.push({ clip: 'M0 0H768V300H0Z', g: textureNodes(tex.kind, { ...opt, region: { x: 0, y: 0, w: 768, h: 300 }, base: th.paper, avoid: [...guard, photo], veils }) });
+    }
+    if (tex.area !== 'paper') nodes.push({ clip: 'M768 0H900V300H768Z', g: textureNodes(tex.kind, { ...opt, accent: contrast(opt.accent, th.stub) < 1.6 ? stubInk : opt.accent, region: { x: 768, y: 0, w: 132, h: 300 }, base: th.stub, avoid: codes.slice(1), veils: st.barcode ? [{ x: 790, y: 26, w: 74, h: 248 }, codes[1]] : codes, veilMin: 0.4 }) });
+    F.splice(1, 0, { t: 'scene', nodes, clip: shapePath(perfF), texture: tex.kind });
+  }
+
+  // Enfeites: a posição guardada é respeitada; se um texto mudou e passou a ocupar o lugar, a peça encosta no espaço livre mais próximo.
+  const guards = [...guard, ...codes, { x: 755, y: 0, w: 26, h: 300, perf: true }, { x: 0, y: 132, w: 20, h: 36 }, { x: 880, y: 132, w: 20, h: 36 },
+    ...[[0, 0], [874, 0], [0, 274], [874, 274]].map(([x, yy]) => ({ x, y: yy, w: 26, h: 26 })),
+    ...(stickers.includes('star') ? [{ x: 28, y: 26, w: 50, h: 50, fav: true }] : [])];
+  for (const l of sanitizeDecor(m.decor)) {
+    const fit = [l, { ...l, size: Math.min(l.size, 100) }].find((q) => settle(q, guards));
+    if (!fit) continue;
+    const layer = { ...fit, ...settle(fit, guards) };
+    F.push({ t: 'scene', layer, nodes: [{ tf: decorMatrix(layer), g: decorNodes(l.kind) }] });
+  }
 
   // ----- VERSO -----
   // Na tela (virada lateral), o canhoto fica à esquerda, como no papel virado de lado.
   // Na impressão frente e verso com virada pela borda superior, use backStub: 'right'.
   const B = [];
+  const inkB = th.inkBack || th.ink;
   const stubRight = backStub === 'right';
   const perfB = stubRight ? 768 : 132;
   const stubCx = stubRight ? 832 : 68;
@@ -190,12 +272,12 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
   const qr = st.qr && url ? qrMatrix(url) : null;
   if (qr) {
     B.push({ t: 'rect', x: stubCx - 52, y: 70, w: 104, h: 104, r: 10, fill: '#FFFFFF' });
-    B.push({ t: 'qr', x: stubCx - 47, y: 75, size: 94, m: qr, color: stubInk === '#111111' ? '#1a0026' : stubInk });
+    B.push({ t: 'qr', x: stubCx - 47, y: 75, size: 94, m: qr, color: stubInk === '#111111' || contrast(stubInk, '#FFFFFF') < 7 ? '#1a0026' : stubInk });
     B.push({ t: 'text', x: stubCx, y: 198, text: 'aponte a câmera', font: { family: 'Poppins', weight: 600, size: 12, style: 'normal' }, fill: stubInk, anchor: 'middle', opacity: 0.7 });
   } else if (st.barcode) {
     B.push({ t: 'barcode', x: stubCx - 34, w: 68, bars: barcodeBars(`${m.id}-b`, 26, 214), color: stubInk });
   }
-  B.push({ t: 'text', x: stubCx, y: 276, text: 'lume.', font: { family: 'Poppins', weight: 800, style: 'italic', size: 22 }, fill: th.border, anchor: 'middle' });
+  B.push({ t: 'text', x: stubCx, y: 276, text: 'lume.', font: { family: 'Poppins', weight: 800, style: 'italic', size: 22 }, fill: brandInk, anchor: 'middle' });
 
   const extras = (m.photoIds || []).filter((id) => id && id !== m.coverPhotoId).slice(0, 2);
   const extrasX = stubRight ? 18 : 718;
@@ -212,7 +294,7 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
   const btl = wrap(title, btf, bW);
   const btShow = btl.slice(0, 2);
   if (btl.length > 2) { btShow[1] = ellipsize(btl.slice(1).join(' '), btf, bW).text; warnings.push('O título completo não coube no verso; ele aparece por inteiro na tela e na página complementar do PDF.'); }
-  btShow.forEach((l, i) => B.push({ t: 'text', x: bx0, y: by + 38 + i * 34, text: l, font: btf, fill: th.ink }));
+  btShow.forEach((l, i) => B.push({ t: 'text', x: bx0, y: by + 38 + i * 34, text: l, font: btf, fill: inkB }));
   by += 38 + (btShow.length - 1) * 34 + 10;
 
   const metaF = { family: 'Poppins', weight: 600, size: 18, style: 'normal' };
@@ -226,7 +308,7 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
   for (const [ic, txt] of metas) {
     by += 27;
     B.push({ t: 'icon', name: ic, x: bx0 - 1, y: by - 18, size: 22, color: th.accent });
-    B.push({ t: 'text', x: bx0 + 29, y: by, text: ellipsize(txt, metaF, bW - 29).text, font: metaF, fill: th.ink });
+    B.push({ t: 'text', x: bx0 + 29, y: by, text: ellipsize(txt, metaF, bW - 29).text, font: metaF, fill: inkB });
   }
   const bodyF = { family: 'Poppins', weight: 500, size: 17, style: 'normal' };
   const quoteF = { family: 'Poppins', weight: 600, size: 17, style: 'italic' };
@@ -242,9 +324,9 @@ export function layoutTicket(m, { categoryName = '', backStub = 'left' } = {}) {
       if (shown.length) { const last = shown[shown.length - 1]; shown[shown.length - 1] = { ...last, t: ellipsize(`${last.t} …`, last.f, bW).text }; }
       warnings.push('A história não cabe inteira no verso impresso. Na tela ela aparece completa; o PDF ganha uma página complementar com o texto integral.');
     }
-    shown.forEach((ln, i) => B.push({ t: 'text', x: bx0, y: by + 16 + i * blh, text: ln.t, font: ln.f, fill: th.ink, opacity: ln.q ? 0.85 : 0.92 }));
+    shown.forEach((ln, i) => B.push({ t: 'text', x: bx0, y: by + 16 + i * blh, text: ln.t, font: ln.f, fill: inkB, opacity: ln.q ? 0.85 : 0.92 }));
   }
-  return { front: F, back: B, warnings: [...new Set(warnings)], theme: th, overflow: warnings.length > 0 };
+  return { front: F, back: B, warnings: [...new Set(warnings)], theme: th, overflow: warnings.length > 0, guards };
 }
 
 // ======================================================================
@@ -277,6 +359,9 @@ export function renderTicketSVG(memory, side, photos, { favorite = false, label,
       g.append(op.stubSide === 'right' ? sv('rect', { x: op.perfX, y: 0, width: TW - op.perfX, height: TH, fill: op.stub }) : sv('rect', { x: 0, y: 0, width: op.perfX, height: TH, fill: op.stub }));
       svg.append(g);
       svg.__stroke = sv('path', { d: op.d, fill: 'none', stroke: op.stroke, 'stroke-width': op.sw, 'stroke-linejoin': 'round' });
+    } else if (op.t === 'scene') {
+      const g = sv('g', { 'clip-path': op.clip ? `url(#${uid}shape)` : null, class: op.texture ? 'ticket-texture' : 'ticket-decor', 'data-layer': op.layer?.id });
+      sceneToSVG(op.nodes, g, defs); svg.append(g);
     } else if (op.t === 'photo') {
       const id = `${uid}p${op.x}${op.y}`;
       const cp = sv('clipPath', { id }); cp.append(sv('path', { d: roundRectPath(op.x, op.y, op.w, op.h, op.r) })); defs.append(cp);
@@ -288,6 +373,7 @@ export function renderTicketSVG(memory, side, photos, { favorite = false, label,
         const img = sv('image', { x: op.x, y: op.y, width: op.w, height: op.h, preserveAspectRatio: 'none' });
         g.append(img);
         const crop = memory.crops?.[op.slot] || DEFAULT_CROP;
+        img.dataset.key = `${op.slot}|${JSON.stringify(crop)}|${memory.style?.filter || 'none'}`; // permite reaproveitar a imagem na prévia
         croppedPhotoURL(photo, crop, memory.style?.filter || 'none', Math.round(op.w * 2), Math.round(op.h * 2))
           .then((u) => img.setAttribute('href', u)).catch(() => {});
       } else {
@@ -376,6 +462,8 @@ export async function renderTicketCanvas(memory, side, photos, widthPx, { qualit
       if (op.stubSide === 'right') ctx.fillRect(op.perfX, 0, TW - op.perfX, TH); else ctx.fillRect(0, 0, op.perfX, TH);
       ctx.restore();
       stroke = op;
+    } else if (op.t === 'scene') {
+      ctx.save(); if (op.clip) ctx.clip(shape); sceneToCanvas(ctx, op.nodes); ctx.restore();
     } else if (op.t === 'photo') {
       ctx.save(); ctx.clip(shape); ctx.clip(new Path2D(roundRectPath(op.x, op.y, op.w, op.h, op.r)));
       ctx.fillStyle = '#b9a2dc'; ctx.fillRect(op.x, op.y, op.w, op.h);
