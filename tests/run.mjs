@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const APART = 'Demonstração separada|Responsividade|Offline|Aviso de onde|Manifesto'; // não dependem dos ingressos criados pelos outros testes
 const jobs = process.env.ONLY
-  ? [['e2e', 'e2e.mjs', {}], ['estilo', 'estilo.mjs', {}]]
-  : [['e2e', 'e2e.mjs', { ONLY: `^(?!${APART})` }], ['e2e-b', 'e2e.mjs', { ONLY: APART }], ['estilo', 'estilo.mjs', {}]];
+  ? [['e2e', 'e2e.mjs', {}], ['estilo', 'estilo.mjs', {}], ['seguranca', 'seguranca.mjs', {}]]
+  : [['e2e', 'e2e.mjs', { ONLY: `^(?!${APART})` }], ['e2e-b', 'e2e.mjs', { ONLY: APART }], ['estilo', 'estilo.mjs', {}], ['seguranca', 'seguranca.mjs', {}]];
 const codes = await Promise.all(jobs.map(([part, file, env], i) => new Promise((res) => {
   let out = '';
   const p = spawn(process.execPath, [dir + file], { env: { ...process.env, ...env, PART: part, PORT: String(8123 + i) } });
