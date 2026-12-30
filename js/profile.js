@@ -60,7 +60,7 @@ export function renderProfile(sec) {
         hasDemo() ? ['sparkles', 'Remover demonstração', async () => { await removeDemo(); toast('Demonstração removida.'); }] : ['sparkles', 'Ver demonstração', async () => { try { await loadDemo(); toast('Demonstração carregada.'); navigate('#/inicio'); } catch (e) { toast(e.message, { type: 'error' }); } }],
         ['info', 'Créditos e licenças', credits],
       ])),
-    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.3.0'));
+    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.3.1'));
 }
 
 function lastBackupText() {
