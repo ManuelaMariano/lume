@@ -15,6 +15,10 @@ Estética Y2K de câmera digital dos anos 2000: fundo branco, roxo intenso nas a
 
 Temas do ingresso (`THEMES` em `js/tickets.js`): Purple Dream (padrão), Pink Gloss, Blue Pop, Silver Star, Midnight, Lavender — cada um define `paper`, `paperBack`, `stub`, `border`, `ink`, `accent`, `soft`.
 
+Paletas Y2K (v0.3): Chiclete, Uva Elétrica, Céu de Gel, Cereja, Água de Piscina, Cyber Lime, Pêssego Pop, Menta, Pérola, Grafite, Pink Noturno, Pôr do Sol. Contraste mínimo do texto: 4,5 na intensidade inicial de qualquer textura e 3 na máxima.
+
+Enfeites: vetor, contorno branco de adesivo recortado, sombra leve, brilhos de metal, resina ou cetim. Distância mínima do corte: 10 unidades (1 mm no ingresso de 9 cm).
+
 ## Tipografia
 - **Poppins** 500/600/700/800 e itálico 800/900 — títulos pesados e inclinados, texto de interface.
 - **Doto** 900 — datas `DD.MM.AAAA` e número da memória (matriz de pontos). Os pontos separadores da data são desenhados como círculos para ficarem legíveis.

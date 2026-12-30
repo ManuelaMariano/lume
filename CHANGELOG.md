@@ -2,6 +2,19 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] — 2026-12-30 (em aprovação, ainda não publicada)
+### Adicionado
+- Etapa Estilo em três grupos: **Cores**, **Texturas** e **Enfeites**. O formato do ingresso, o verso e o recorte da foto não mudam.
+- 12 paletas novas; “Ajustar cores” para fundo, canhoto, borda, texto e detalhes; conta-gotas da foto calculado no aparelho; aviso e correção de texto com pouco contraste; “Voltar às cores do tema”.
+- 10 texturas vetoriais estáticas, com intensidade, “Liso” e aplicação no papel, no canhoto ou nos dois. Ficam atrás do conteúdo.
+- 25 enfeites vetoriais originais, com arrastar, tamanho, rotação, espelhar, duplicar, remover, posições prontas, ampliar a prévia e teclado. Eles desviam de textos, códigos, picote e área de corte.
+- “Desfazer” e “Remover enfeites”.
+- Favorito visível na coleção mesmo sem a estrela decorativa (só na tela).
+
+### Alterado
+- Backup no formato 2 (cores próprias, textura, enfeites e semente). Backups do formato 1 continuam aceitos; versões anteriores do app recusam o formato 2 e pedem atualização.
+- `npm test` roda em processos paralelos (`tests/run.mjs`).
+
 ## [0.2.0] — 2026-12-29
 ### Adicionado
 - Diálogo “Guardar uma cópia”: compartilha o ZIP pelo menu do sistema (Google Drive, iCloud, WhatsApp, e-mail) quando o navegador permite, ou baixa o arquivo.

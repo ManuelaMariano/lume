@@ -33,7 +33,7 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 | Versão | Disponibilidade |
 | --- | --- |
 | Web e aplicativo instalável pelo navegador | [manuelamariano.github.io/lume](https://manuelamariano.github.io/lume/) — testado automaticamente no Chromium; testes em celular real ainda pendentes ([TESTES.md](TESTES.md)). |
-| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.2.0) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
+| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.3.0) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
 | Android · APK | Planejado para uma segunda etapa. Nenhum instalador publicado. |
 
 <!-- Quando existir uma release assinada com o arquivo lume.apk, incluir [Baixar APK](https://github.com/ManuelaMariano/lume/releases/latest/download/lume.apk) -->
@@ -43,7 +43,10 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 - **Editor em 4 etapas** — Foto, Informações, Estilo e Revisão. Várias fotos por memória, escolha de capa, recorte com arrasto/zoom/rotação, orientação EXIF correta, sugestão da data de captura, validação em português.
 - **Ingresso 3:1** — foto à esquerda com estrela cromada, título, cidade, data em matriz de pontos, picote, recortes semicirculares e canhoto com código de barras decorativo e número da memória.
 - **Verso** com história, data completa, local, pessoas, música, fotos extras e **QR Code gerado localmente** (aponta só para o link escolhido). Virada em **CSS 3D**.
-- **6 temas** (Purple Dream, Pink Gloss, Blue Pop, Silver Star, Midnight, Lavender), 3 fontes, 6 filtros, 3 bordas, adesivos.
+- **18 paletas** (6 temas do lume. e 12 paletas Y2K), com ajuste de fundo, canhoto, borda, texto e detalhes e conta-gotas da própria foto.
+- **10 texturas** de papel (holográfico, glitter, cromado, perolado, gel, jeans, xadrez, estrelado, corações, zebra), com intensidade e área de aplicação.
+- **Cartela com 25 enfeites Y2K** em vetor: arrastar, tamanho, rotação, espelhar, duplicar, posições prontas e desfazer.
+- 3 fontes, 6 filtros, 3 bordas e adesivos clássicos.
 - **Coleção** em coluna única, do mais recente ao mais antigo, com busca, filtros por ano/categoria/favoritos, seleção múltipla e carregamento progressivo.
 - **Impressão** — Pequeno 9×3 cm, Médio 15×5 cm, Grande 18×6 cm ou personalizado; A4 retrato/paisagem; margens, espaçamento, cópias, linhas de corte; frente e verso com ajuste para a borda de virada; **prévia real da folha**, `window.print()` e **PDF em milímetros**; folha de teste com régua de 100 mm; alerta de resolução (alvo 300 ppp).
 - **Download/compartilhamento** — PNG 2700×900, JPEG, Stories 1080×1920, Post 1080×1080 e PDF; Web Share API quando disponível. As imagens geradas não carregam EXIF nem GPS.
@@ -106,7 +109,7 @@ Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e
 ```bash
 npm install                                    # instala playwright e pdfjs-dist (dev)
 npx playwright install chromium                # navegador de teste (uma vez)
-npm test                                       # 25 testes de aceitação
+npm test                                       # 40 testes de aceitação, em 3 processos paralelos
 npm run check                                  # checagens rápidas sem navegador
 ```
 Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).

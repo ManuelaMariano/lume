@@ -1,4 +1,4 @@
-# CONTEXTO — lume. (v0.2.0)
+# CONTEXTO — lume. (v0.3.0)
 
 Documento para quem continuar o projeto sem acesso à conversa original.
 
@@ -18,7 +18,12 @@ SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/pr
 | Arquivo | Papel |
 |---|---|
 | `js/app.js` | init, rotas, Início, Ingressos (filtros/seleção/carregamento progressivo), detalhe, privacidade, registro do SW |
-| `js/tickets.js` | **modelo central**: `layoutTicket()` gera operações em unidades 900×300; `renderTicketSVG()` (tela) e `renderTicketCanvas()` (PNG/PDF/impressão) consomem as mesmas operações. Temas, fontes, bordas, adesivos |
+| `js/tickets.js` | **modelo central**: `layoutTicket()` gera operações em unidades 900×300; `renderTicketSVG()` (tela) e `renderTicketCanvas()` (PNG/PDF/impressão) consomem as mesmas operações. Temas, fontes, bordas, adesivos. `resolveColors()` junta tema e ajustes; `textureOf()` valida o acabamento; `guards` são as caixas protegidas |
+| `js/scene.js` | descrição vetorial compartilhada (formas, grupos, degradês) desenhada em SVG e em Canvas |
+| `js/textures.js` | geradores das 10 texturas, com semente fixa e véu atrás dos textos |
+| `js/decor.js` | os 25 enfeites, contorno de adesivo, `settle()` (posição permitida mais próxima), posições prontas e validação |
+| `js/stage.js` | prévia interativa da etapa Estilo (toque, arrasto, ampliar, controles) |
+| `js/color.js` | mistura e contraste de cores |
 | `js/photos.js` | importação (tipo/tamanho), decodificação com `imageOrientation: 'from-image'`, EXIF (sem GPS), miniatura 480², versão de tela 1600px, `cropRect()` compartilhado, filtros por matriz de cor, cálculo de ppp |
 | `js/editor.js` | rascunho em memória, 4 etapas, recorte, validação, gravação única |
 | `js/database.js` | IndexedDB, migrações versionadas, transações, exclusão segura de fotos |
@@ -42,7 +47,7 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 
 ## Modelo do IndexedDB (banco `lume`, versão 1)
 - `memories` (keyPath `id`; índices `date`, `createdAt`):
-  `{ id, number, title, date 'AAAA-MM-DD', time 'HH:MM', city, location, category (id), description, quote, people[], coverPhotoId, photoIds[], musicUrl, theme, style{font,filter,border,barcode,qr,chrome}, stickers[], crops{photoId:{zoom,cx,cy,rot}}, favorite, demo, createdAt, updatedAt }`
+  `{ id, number, title, date 'AAAA-MM-DD', time 'HH:MM', city, location, category (id), description, quote, people[], coverPhotoId, photoIds[], musicUrl, theme, style{font,filter,border,barcode,qr,chrome, colors?{paper,stub,border,ink,accent}, texture?{kind,intensity 5–100,area both/paper/stub}}, stickers[], decor?[{id,kind,x,y,size,rot,flip,z}], seed?, crops{photoId:{zoom,cx,cy,rot}}, favorite, demo, createdAt, updatedAt }`
 - `photos` (keyPath `id`): `{ id, blob (original), display (JPEG ≤1600px), thumb (JPEG 480²), type, name, size, width, height (já orientados), takenAt, takenTime, exif{make,model,iso,fNumber,exposureTime,focalLength}, favorite, demo, createdAt }`
 - `albums`: `{ id, name, photoIds[], createdAt }`
 - `categories`: `{ id, name, builtIn, order }` (padrões `cat-0`…`cat-9`)
@@ -52,6 +57,10 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 `MIGRATIONS` em `database.js`. Para mudar o esquema: aumente `DB_VERSION`, adicione `MIGRATIONS[n]` e **nunca altere migrações antigas**. O Service Worker não toca no IndexedDB.
 
 ## Decisões técnicas e justificativas
+- **Campos de estilo opcionais** (v0.3): `colors`, `texture`, `decor` e `seed` não exigem migração do IndexedDB. Ausentes, o ingresso sai idêntico ao da v0.2. Sem `seed`, usa-se um hash do `id`.
+- **Enfeites**: `x`, `y` são o centro em unidades 900 × 300; `size` é o lado da grade 100 × 100. `layoutTicket` reaplica `settle()` ao desenhar: se um título cresce, a peça desvia do texto em todas as saídas.
+- **Texturas só na frente**: o verso e o QR ficam limpos para leitura.
+- **Paletas novas** têm `detail` (pino, picote), `inkBack` (texto do verso) e `stubInk`. Os seis temas antigos não usam esses campos.
 - **Sem build/framework**: o projeto precisa continuar editável no VS Code/GitHub por qualquer pessoa; GitHub Pages serve direto.
 - **Layout único em operações de desenho** (`tickets.js`): garante que tela, PNG e PDF tenham as mesmas proporções, recorte, tema e tipografia. Medição de texto via Canvas após `document.fonts.load`.
 - **Verso espelhado** (canhoto à esquerda), como um papel virado de lado. Na impressão com virada “por cima”, o verso usa `backStub: 'right'`.

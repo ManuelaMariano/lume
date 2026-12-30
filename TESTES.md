@@ -1,4 +1,29 @@
-# TESTES — lume. v0.2.0
+# TESTES — lume. v0.3.0
+
+## Etapa Estilo Y2K (2026-12-30, branch `estilo-y2k`)
+Ambiente: Linux (contêiner), Node.js 22, Playwright 1.63.0, Chromium sem interface. `npm run check` sem falhas; `npm test`: **40 de 40** (25 anteriores + 15 novos em `tests/estilo.mjs`), 0 erros de console.
+
+| Verificação | Resultado |
+|---|---|
+| Ingresso antigo abre e é salvo sem textura, enfeite ou cor nova | ✔ |
+| Comparação avulsa `main` × branch: 6 temas × 3 estilos × frente e verso | ✔ 36 de 36 iguais em pixels e em SVG |
+| Fluxo em 360 px: paleta, cor própria, textura, dois laços iguais, brilhos perto da data, controles | ✔ |
+| Reabrir, editar e restaurar backup em outro perfil | ✔ pixels idênticos |
+| Backup com campos inválidos; formato 1 | ✔ descartados; ✔ lido |
+| Desfazer, Remover enfeites, Voltar às cores, Liso | ✔ mexem só no que dizem |
+| Conta-gotas sem rede | ✔ 0 requisições |
+| Proteção de textos, códigos, picote e corte | ✔ 480 posições sorteadas, 0 invasões |
+| Contraste do texto em 18 paletas × 11 acabamentos, a 9 × 3 cm / 300 ppp | ✔ pior caso 4,6 (inicial) e 3,9 (máxima) |
+| SVG × Canvas nas 10 texturas; coleção = detalhe | ✔ diferença média ≤ 0,02 em 255 |
+| PNG, JPEG, Stories, Post, PDF, A4 frente e verso | ✔ gerados e olhados |
+| QR do verso em JPEG, 9 × 3 cm / 300 ppp (leitor jsQR, avulso) | ✔ 40 de 40 lidos |
+| 360, 390 e 1280 px: sem rolagem lateral, toque, ampliar | ✔ |
+| Teclado, offline, favorito sem a estrela | ✔ |
+
+**Ainda exige aparelho ou papel:** arrastar com o dedo em iPhone (Safari) e Android; seletor de cor nativo do iPhone; fluidez com muitos ingressos com glitter; impressão em 9 × 3 cm em papel comum e fotográfico (glitter, jeans, data pontilhada); QR impresso lido pela câmera; corte real.
+
+---
+# Registro da v0.2.0
 
 ## Ambiente da última execução
 - Data: 2026-12-29
