@@ -17,7 +17,8 @@ export function ticketCard(m, { onOpen, onFav, selecting = false, selected = fal
   } else {
     wrap.append(el('button', { class: 'ticket__open', type: 'button', 'aria-label': `Abrir ingresso: ${label}`, onclick: () => onOpen?.(m) }));
     wrap.append(el('button', {
-      class: 'ticket__fav', type: 'button', 'aria-pressed': String(!!m.favorite),
+      // Sem a estrela decorativa, o favorito aparece no próprio botão (só na tela, nunca no arquivo ou no papel).
+      class: `ticket__fav${m.favorite && !(m.stickers || []).includes('star') ? ' ticket__fav--mark' : ''}`, type: 'button', html: icon('starFill'), 'aria-pressed': String(!!m.favorite),
       'aria-label': m.favorite ? `Remover “${m.title}” dos favoritos` : `Favoritar “${m.title}”`,
       onclick: (e) => { e.stopPropagation(); onFav?.(m); },
     }));

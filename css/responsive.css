@@ -19,3 +19,11 @@
   .hero__camera { width: 46%; }
 }
 @media (hover: none) { .ticket-card:hover .ticket-svg, .thumb:hover img { transform: none; } }
+@media (max-height: 560px) { .stage { position: static; } }
+@media (min-width: 640px) { .stage__panel { grid-template-columns: 1fr 1fr; } .stage__head, .stage__actions, .stage__spots { grid-column: 1 / -1; } }
+@media (min-width: 640px) {
+  .stage__scroll { width: 100%; max-width: 660px; margin: 0 auto; }
+  .dropper { max-width: 440px; }
+  #style-panel :is(.radio-card, .radio-card input, .color-row, .dropper, .dropper canvas, .fold summary, .sticker, button, input), .stage ~ .stack :is(.radio-card input, .switch input, .check input) { scroll-margin-top: 350px; }
+  .sticker-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}

@@ -43,6 +43,10 @@ export const ICONS = {
   sound: s('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
   install: s('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11.5l3 3 3-3"/>'),
   help: s('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17.2h.01"/>'),
+  undo: s('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>'),
+  zoomOut: s('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M8 11h6"/>'),
+  mirror: s('<path d="M12 3.5v17" stroke-dasharray="2.5 3"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/>'),
+  dropper: s('<path d="m13 7 4 4"/><path d="M14.5 5.5 16 4a2.8 2.8 0 0 1 4 4l-1.5 1.5a1.5 1.5 0 0 1 0 2l-1 1-6-6 1-1a1.5 1.5 0 0 1 2 0z"/><path d="M13 8 5 16l-1 4 4-1 8-8"/>'),
   more: s('<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>'),
 };
 export const icon = (name) => ICONS[name] || '';

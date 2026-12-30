@@ -5,7 +5,12 @@ import { icon } from './icons.js';
 import { state, categoryName } from './store.js';
 import { newMemory, saveMemory, put } from './database.js';
 import { importPhoto, getBitmap, renderCroppedPhoto, DEFAULT_CROP, FILTERS, thumbURL, effectivePPI, PhotoError } from './photos.js';
-import { renderTicketSVG, layoutTicket, THEMES, FONTS, STICKERS, BORDERS, PHOTO_ASPECT } from './tickets.js';
+import { renderTicketSVG, layoutTicket, THEMES, FONTS, STICKERS, BORDERS, PHOTO_ASPECT, COLOR_PARTS, resolveColors, lowContrast, textureOf, seedOf } from './tickets.js';
+import { TEXTURES, TEXTURE_AREAS, DEFAULT_INTENSITY, textureNodes } from './textures.js';
+import { DECOR, DECOR_GROUPS, DECOR_LIMIT, decorNodes, firstSpot, settle } from './decor.js';
+import { sceneToSVG } from './scene.js';
+import { toHex, readable } from './color.js';
+import { createStage } from './stage.js';
 import { flipTicket } from './ui.js';
 import { navigate } from './app.js';
 import { playSound } from './fx.js';
@@ -325,37 +330,198 @@ export function validate(m) {
 }
 
 // ---------------- Etapa 3 — Personalização ----------------
+const LOOK = ['theme', 'style', 'stickers', 'decor'];
+const STYLE_TABS = { colors: 'Cores', textures: 'Texturas', decor: 'Enfeites' };
+const plain = { border: 0, padding: 0, margin: 0 };
+
+/** Miniatura em SVG a partir da mesma descrição usada no ingresso. */
+function sceneThumb(nodes, viewBox, cls) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'), defs = document.createElementNS(NS, 'defs');
+  svg.setAttribute('viewBox', viewBox); svg.setAttribute('class', cls); svg.setAttribute('aria-hidden', 'true');
+  svg.append(defs); sceneToSVG(nodes, svg, defs);
+  return svg;
+}
+
 function step3(body, nav) {
   const m = draft.memory;
   m.style = { font: 'poppins', filter: 'none', border: 'regular', barcode: true, qr: true, chrome: true, ...(m.style || {}) };
-  const pv = previewBox();
-  const group = (legend, name, options, value, onChange, render) => el('fieldset', { class: 'field', style: { border: 0, padding: 0, margin: 0 } },
-    el('legend', { class: 'field__label', style: { marginBottom: '8px' } }, legend),
-    el('div', { class: 'radio-cards' }, Object.entries(options).map(([k, o]) => {
-      const r = el('input', { type: 'radio', name, value: k, checked: k === value });
-      r.addEventListener('change', () => { onChange(k); touch(); pv.update(); });
-      return el('label', { class: 'radio-card' }, r, el('span', {}, render ? render(k, o) : o.label || o.name));
-    })));
-  const toggle = (label, key, hint) => {
-    const i = el('input', { type: 'checkbox', checked: !!m.style[key] });
-    i.addEventListener('change', () => { m.style[key] = i.checked; touch(); pv.update(); });
-    return el('label', { class: 'switch' }, el('span', {}, label, hint ? el('small', { class: 'muted', style: { display: 'block', fontWeight: 500 } }, hint) : null), i);
+  m.stickers = m.stickers || []; m.decor = m.decor || [];
+  draft.history = draft.history || [];
+  draft.styleTab = draft.styleTab || 'colors';
+
+  // ----- Desfazer: guarda só a aparência; textos, datas e fotos nunca voltam atrás aqui. -----
+  let lastKey = '', lastAt = 0;
+  const mark = (key = '') => {
+    const now = Date.now(), same = key && key === lastKey && now - lastAt < 900;
+    lastKey = key; lastAt = now;
+    if (same) return;
+    draft.history.push(structuredClone(Object.fromEntries(LOOK.map((k) => [k, m[k]]))));
+    if (draft.history.length > 60) draft.history.shift();
+    undoBtn.disabled = false;
   };
-  const stickers = el('fieldset', { class: 'field', style: { border: 0, padding: 0, margin: 0 } }, el('legend', { class: 'field__label' }, 'Adesivos'),
-    Object.entries(STICKERS).map(([k, s]) => {
-      const i = el('input', { type: 'checkbox', checked: (m.stickers || []).includes(k) });
-      i.addEventListener('change', () => { m.stickers = i.checked ? [...new Set([...(m.stickers || []), k])] : (m.stickers || []).filter((x) => x !== k); touch(); pv.update(); });
-      return el('label', { class: 'check' }, i, el('span', {}, s.label));
+  const undoBtn = el('button', { class: 'btn btn--sm btn--ghost', type: 'button', disabled: !draft.history.length, html: `${icon('undo')}<span>Desfazer</span>` });
+  undoBtn.addEventListener('click', () => {
+    const prev = draft.history.pop(); if (!prev) return;
+    Object.assign(m, prev); lastKey = '';
+    undoBtn.disabled = !draft.history.length;
+    touch(); stage.select(null); stage.render(); drawPanel(); drawMore(); announce('Última mudança desfeita.');
+  });
+
+  const copyDecor = (l, guards) => {
+    if (m.decor.length >= DECOR_LIMIT) { toast(`Cada ingresso aceita até ${DECOR_LIMIT} enfeites.`); return null; }
+    const base = { ...l, id: uuid(), z: m.decor.length };
+    const at = [[l.size * 0.7, 0], [-l.size * 0.7, 0], [0, l.size * 0.7], [0, -l.size * 0.7]].map(([dx, dy]) => settle({ ...base, x: l.x + dx, y: l.y + dy }, guards)).find((p) => p && Math.hypot(p.x - l.x, p.y - l.y) > l.size * 0.4) || firstSpot(base, guards, m.decor);
+    if (!at) return null;
+    mark(); m.decor = [...m.decor, { ...base, x: at.x, y: at.y }];
+    touch(); syncDecor(); return base.id;
+  };
+  const stage = createStage({ memory: () => draft?.memory, photos: photosMap, category: () => categoryName(m.category), mark, changed: () => { touch(); syncDecor(); }, duplicate: copyDecor, tools: [undoBtn] });
+  const refresh = () => { touch(); stage.render(); };
+
+  const cards = (name, options, value, onChange, render, cls = '') => el('div', { class: `radio-cards ${cls}` }, Object.entries(options).map(([k, o]) => {
+    const r = el('input', { type: 'radio', name, value: k, checked: k === value });
+    r.addEventListener('change', () => { mark(); onChange(k); refresh(); });
+    return el('label', { class: 'radio-card' }, r, el('span', {}, render ? render(k, o) : o.label || o.name));
+  }));
+  const group = (legend, ...content) => el('fieldset', { class: 'field', style: plain }, el('legend', { class: 'field__label', style: { marginBottom: '8px' } }, legend), content);
+
+  // ----- Grupos -----
+  const tabs = el('div', { class: 'style-tabs', role: 'tablist', 'aria-label': 'Personalização' }, Object.entries(STYLE_TABS).map(([k, label]) => el('button', { class: 'style-tab', type: 'button', role: 'tab', id: `tab-${k}`, 'aria-controls': 'style-panel', onclick: () => openTab(k) }, label)));
+  tabs.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    const ks = Object.keys(STYLE_TABS), k = ks[(ks.indexOf(draft.styleTab) + d + ks.length) % ks.length];
+    e.preventDefault(); openTab(k); tabs.querySelector(`#tab-${k}`).focus();
+  });
+  const panel = el('div', { class: 'stack', role: 'tabpanel', id: 'style-panel' });
+  const more = el('div', { class: 'stack' });
+  let syncDecor = () => {};
+  const openTab = (k) => { draft.styleTab = k; drawPanel(); };
+  function drawPanel() {
+    const k = draft.styleTab;
+    tabs.querySelectorAll('[role=tab]').forEach((t) => { const on = t.id === `tab-${k}`; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    panel.setAttribute('aria-labelledby', `tab-${k}`);
+    syncDecor = () => {};
+    panel.replaceChildren(...{ colors: colorsPanel, textures: texturesPanel, decor: decorPanel }[k]());
+  }
+
+  // ----- 1. Cores -----
+  function colorsPanel() {
+    const names = Object.keys(THEMES), split = names.indexOf('chiclete');
+    const part = (keys) => Object.fromEntries(keys.map((k) => [k, THEMES[k]]));
+    const swatch = (k, t) => [el('i', { class: 'ticket-swatch', style: { background: `linear-gradient(90deg, ${t.paper} 70%, ${t.stub} 70%)`, borderColor: t.border } }, el('b', { style: { color: t.ink } }, 'Aa'), el('u', { style: { background: t.detail || t.accent } })), t.name];
+    const pick = (k) => { m.theme = k; delete m.style.colors; sync(); };
+    const rows = {}, note = el('div', { 'aria-live': 'polite' }), drop = el('div', { hidden: true });
+    const reset = el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => { mark(); delete m.style.colors; sync(); refresh(); toast('Cores do tema de volta. Textura e enfeites continuam no lugar.'); } }, 'Voltar às cores do tema');
+    const setColor = (k, hex, key) => { mark(key); m.style.colors = { ...(m.style.colors || {}), [k]: hex.toUpperCase() }; sync(); refresh(); };
+    const list = el('div', { class: 'color-rows' }, Object.entries(COLOR_PARTS).map(([k, label]) => {
+      const i = el('input', { type: 'color', id: `cor-${k}`, 'aria-label': `Cor: ${label}` });
+      i.addEventListener('input', () => setColor(k, i.value, `cor-${k}`));
+      rows[k] = i;
+      return el('div', { class: 'color-row' }, el('label', { for: `cor-${k}` }, label), i,
+        el('button', { class: 'icon-btn', type: 'button', 'aria-label': `Pegar da foto a cor: ${label}`, html: icon('dropper'), onclick: () => dropper(drop, label, (hex) => setColor(k, hex, `foto-${k}`)) }));
     }));
-  const hasLink = !!safeHttpUrl(m.musicUrl);
-  body.append(pv.box,
-    group('Tema', 'theme', THEMES, m.theme, (k) => { m.theme = k; }, (k, t) => [el('i', { class: 'swatch', style: { background: t.paper, borderColor: t.border } }), t.name]),
-    group('Fonte do título', 'font', FONTS, m.style.font, (k) => { m.style.font = k; }, (k, f) => [el('b', { style: { fontFamily: f.family, fontStyle: f.style, fontWeight: f.weight, fontSize: '1.2rem' } }, 'Aa'), f.label]),
-    group('Filtro da foto', 'filter', FILTERS, m.style.filter, (k) => { m.style.filter = k; }),
-    group('Borda', 'border', BORDERS, m.style.border, (k) => { m.style.border = k; }),
-    stickers,
-    el('div', {}, toggle('Elementos cromados', 'chrome', 'Estrelas com brilho prateado'), toggle('Código de barras decorativo', 'barcode'),
-      toggle('QR Code no verso', 'qr', hasLink ? 'Aponta somente para o seu link de música' : 'Adicione um link de música na etapa anterior para usar')));
+    function sync() {
+      const c = resolveColors(m);
+      rows.paper.value = c.paper; rows.stub.value = c.stub; rows.border.value = c.border; rows.ink.value = c.ink; rows.accent.value = m.style.colors?.accent || c.detail || c.accent;
+      reset.disabled = !Object.keys(m.style.colors || {}).length;
+      note.replaceChildren(...(lowContrast(m) ? [el('div', { class: 'notice' }, el('span', { html: icon('info') }), el('span', {}, 'O texto está com pouco contraste sobre o fundo e pode sumir na impressão. '), el('button', { class: 'btn btn--sm btn--outline', type: 'button', onclick: () => { const q = resolveColors(m); setColor('ink', readable(q.ink, q.paper, 7)); } }, 'Corrigir texto'))] : []));
+    }
+    sync();
+    const adjust = el('details', { class: 'fold', open: !!draft.adjustOpen }, el('summary', {}, 'Ajustar cores'), el('div', { class: 'stack' }, list, drop, note, reset));
+    adjust.addEventListener('toggle', () => { if (draft) draft.adjustOpen = adjust.open; });
+    return [group('Temas do lume.', cards('theme', part(names.slice(0, split)), m.theme, pick, swatch, 'radio-cards--sw')), group('Paletas Y2K', cards('theme', part(names.slice(split)), m.theme, pick, swatch, 'radio-cards--sw')), adjust];
+  }
+
+  // Conta-gotas: lê os pixels da própria foto neste aparelho; nada é enviado.
+  async function dropper(box, label, onPick) {
+    const photo = getPhoto(m.coverPhotoId);
+    if (!photo) { toast('Escolha uma foto de capa para usar o conta-gotas.'); return; }
+    const canvas = el('canvas', { tabindex: '0', role: 'application', 'aria-label': `Foto. Toque para pegar a cor de ${label}. No teclado, use as setas e Enter.` });
+    const loupe = el('i', { class: 'dropper__loupe', hidden: true }), hexOut = el('span', { class: 'field__hint', 'aria-live': 'polite' }, 'Toque ou deslize o dedo sobre a foto.');
+    box.hidden = false;
+    box.replaceChildren(el('div', { class: 'dropper' }, el('div', { class: 'dropper__head' }, el('b', {}, `Cor da foto para: ${label}`), el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => { box.hidden = true; box.replaceChildren(); } }, 'Fechar')), el('div', { class: 'dropper__photo' }, canvas, loupe), hexOut));
+    let ctx;
+    try {
+      const { canvas: c } = renderCroppedPhoto(await getBitmap(photo, 'display'), m.crops?.[photo.id] || DEFAULT_CROP, m.style.filter, 640, Math.round(640 / PHOTO_ASPECT));
+      canvas.width = c.width; canvas.height = c.height;
+      ctx = canvas.getContext('2d', { willReadFrequently: true }); ctx.drawImage(c, 0, 0);
+    } catch { box.hidden = true; toast('Não foi possível ler as cores desta foto.', { type: 'error' }); return; }
+    box.scrollIntoView({ block: 'nearest' });
+    let at = { x: 0.5, y: 0.5 }, hex = '';
+    const look = () => {
+      const x = clamp(Math.round(at.x * canvas.width) - 3, 0, canvas.width - 7), y = clamp(Math.round(at.y * canvas.height) - 3, 0, canvas.height - 7), d = ctx.getImageData(x, y, 7, 7).data, s = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += d[i + j] / 49;
+      hex = toHex(s); loupe.hidden = false;
+      Object.assign(loupe.style, { left: `${at.x * 100}%`, top: `${at.y * 100}%`, background: hex }); hexOut.textContent = `Cor escolhida: ${hex}`;
+    };
+    let down = false;
+    const track = (e) => { const r = canvas.getBoundingClientRect(); at = { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; look(); onPick(hex); };
+    canvas.addEventListener('pointerdown', (e) => { down = true; canvas.setPointerCapture(e.pointerId); track(e); });
+    canvas.addEventListener('pointermove', (e) => { if (down) track(e); });
+    for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, () => { down = false; });
+    canvas.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.03], ArrowDown: [0, 0.03] }[e.key];
+      if (d) { e.preventDefault(); at = { x: clamp(at.x + d[0], 0, 1), y: clamp(at.y + d[1], 0, 1) }; look(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(); onPick(hex); }
+    });
+  }
+
+  // ----- 2. Texturas -----
+  function texturesPanel() {
+    const c = resolveColors(m), tex = textureOf(m), accent = c.detail || c.accent;
+    const set = (patch, key) => { if (key) mark(key); m.seed = seedOf(m); m.style.texture = { kind: 'holo', intensity: DEFAULT_INTENSITY, area: 'both', ...(textureOf(m) || {}), ...patch }; };
+    const thumb = (k, t) => [sceneThumb([{ d: 'M0 0H96V60H0Z', fill: c.paper }, ...textureNodes(k, { region: { x: 0, y: 0, w: 96, h: 60 }, base: c.paper, accent, intensity: 70, seed: 7 })], '0 0 96 60', 'texture-thumb'), t.label];
+    const value = tex?.intensity ?? DEFAULT_INTENSITY;
+    const out = el('output', {}, `${value}%`), label = el('span', {}, 'Intensidade');
+    const range = el('input', { type: 'range', min: 5, max: 100, step: 1, value, 'aria-label': 'Intensidade da textura' });
+    range.addEventListener('input', () => { out.textContent = `${range.value}%`; set({ intensity: Number(range.value) }, 'intensidade'); refresh(); });
+    const controls = el('div', { class: 'stack' }, el('label', { class: 'range-row' }, label, range, out), group('Onde aplicar', cards('tex-area', TEXTURE_AREAS, tex?.area || 'both', (k) => set({ area: k }))));
+    const show = () => { const t = textureOf(m); controls.hidden = !t; label.textContent = t?.kind === 'zebra' ? 'Contraste' : 'Intensidade'; };
+    show();
+    return [group('Acabamento do papel', cards('texture', TEXTURES, tex?.kind || 'none', (k) => { if (k === 'none') delete m.style.texture; else set({ kind: k, intensity: Number(range.value) }); show(); }, thumb, 'radio-cards--tex')), controls,
+      el('p', { class: 'field__hint' }, 'A textura fica só no papel da frente, atrás dos textos. A foto, o código de barras e o verso continuam limpos.')];
+  }
+
+  // ----- 3. Enfeites -----
+  function decorPanel() {
+    const add = (kind) => {
+      if (m.decor.length >= DECOR_LIMIT) { toast(`Cada ingresso aceita até ${DECOR_LIMIT} enfeites.`); return; }
+      const l = { id: uuid(), kind, x: 236, y: 150, size: DECOR[kind].size, rot: 0, flip: false, z: m.decor.length };
+      const at = firstSpot(l, layoutTicket(m).guards, m.decor); if (!at) return;
+      mark(); m.seed = seedOf(m); m.decor = [...m.decor, { ...l, x: at.x, y: at.y }];
+      stage.select(null); refresh(); syncDecor(); announce(`${DECOR[kind].label} adicionado. Toque nele na prévia para ajustar.`);
+    };
+    const status = el('p', { class: 'field__hint' }), clear = el('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => { mark(); m.decor = []; stage.select(null); refresh(); syncDecor(); announce('Enfeites removidos.'); } }, 'Remover enfeites');
+    syncDecor = () => { const n = m.decor.length; clear.disabled = !n; status.textContent = n ? `${n} enfeite${n > 1 ? 's' : ''} no ingresso. Arraste na prévia ou toque nele para ajustar.` : 'Toque em um desenho para colar no ingresso. Você pode repetir o mesmo.'; };
+    syncDecor();
+    return [el('div', { class: 'decor-status' }, status, clear),
+      el('div', { class: 'sticker-sheet' }, Object.entries(DECOR_GROUPS).map(([g, name]) => el('section', { 'aria-label': name }, el('h3', {}, name), el('div', { class: 'sticker-grid' },
+        Object.entries(DECOR).filter(([, d]) => d.group === g).map(([k, d]) => el('button', { class: 'sticker', type: 'button', 'aria-label': `Adicionar ${d.label}`, onclick: () => add(k) }, sceneThumb(decorNodes(k), '-6 -6 112 112', 'sticker__art'), el('span', {}, d.label))))))),
+      el('fieldset', { class: 'field', style: plain }, el('legend', { class: 'field__label' }, 'Adesivos'), Object.entries(STICKERS).map(([k, s]) => {
+        const i = el('input', { type: 'checkbox', checked: m.stickers.includes(k) });
+        i.addEventListener('change', () => { mark(); m.stickers = i.checked ? [...new Set([...m.stickers, k])] : m.stickers.filter((x) => x !== k); refresh(); });
+        return el('label', { class: 'check' }, i, el('span', {}, s.label));
+      }))];
+  }
+
+  // ----- Demais controles (iguais aos de antes) -----
+  function drawMore() {
+    const toggle = (label, key, hint) => {
+      const i = el('input', { type: 'checkbox', checked: !!m.style[key] });
+      i.addEventListener('change', () => { mark(); m.style[key] = i.checked; refresh(); });
+      return el('label', { class: 'switch' }, el('span', {}, label, hint ? el('small', { class: 'muted', style: { display: 'block', fontWeight: 500 } }, hint) : null), i);
+    };
+    const hasLink = !!safeHttpUrl(m.musicUrl);
+    more.replaceChildren(
+      group('Fonte do título', cards('font', FONTS, m.style.font, (k) => { m.style.font = k; }, (k, f) => [el('b', { style: { fontFamily: f.family, fontStyle: f.style, fontWeight: f.weight, fontSize: '1.2rem' } }, 'Aa'), f.label])),
+      group('Filtro da foto', cards('filter', FILTERS, m.style.filter, (k) => { m.style.filter = k; })),
+      group('Borda', cards('border', BORDERS, m.style.border, (k) => { m.style.border = k; })),
+      el('div', {}, toggle('Elementos cromados', 'chrome', 'Estrelas com brilho prateado'), toggle('Código de barras decorativo', 'barcode'),
+        toggle('QR Code no verso', 'qr', hasLink ? 'Aponta somente para o seu link de música' : 'Adicione um link de música na etapa anterior para usar')));
+  }
+  drawPanel(); drawMore();
+  body.append(stage.root, tabs, panel, more);
+  stage.draw();
   navButtons(nav, { back: () => goto(2), next: () => goto(4), nextLabel: 'Revisar' });
 }
 
