@@ -79,6 +79,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => { if (event.data === 'skipWaiting') self.skipWaiting(); });
 
+/** Só a própria página do app pode virar a cópia offline; um 404 ou outro arquivo aberto direto nunca a substitui. */
+const isAppPage = (url, res) => {
+  const base = new URL('./', self.location).pathname;
+  return (url.pathname === base || url.pathname === `${base}index.html`) && res.ok && res.type === 'basic' && /^text\/html/i.test(res.headers.get('Content-Type') || '');
+};
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -88,7 +94,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(req);
-        const c = await caches.open(CACHE); c.put('./index.html', fresh.clone());
+        if (isAppPage(url, fresh)) { const copy = fresh.clone(), c = await caches.open(CACHE); c.put('./index.html', copy); }
         return fresh;
       } catch {
         return (await caches.match('./index.html', { ignoreSearch: true })) || Response.error();
