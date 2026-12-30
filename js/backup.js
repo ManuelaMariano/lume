@@ -7,10 +7,13 @@ import { icon } from './icons.js';
 import { state, saveSettings } from './store.js';
 import { tx, DB_VERSION, notify, kvGet } from './database.js';
 import { decodeImage, ACCEPTED_TYPES } from './photos.js';
-import { THEMES, FONTS, STICKERS, BORDERS } from './tickets.js';
+import { THEMES, FONTS, STICKERS, BORDERS, COLOR_PARTS, textureOf } from './tickets.js';
+import { sanitizeDecor } from './decor.js';
+import { isHex } from './color.js';
 import { FILTERS } from './photos.js';
 
-export const BACKUP_FORMAT = 1;
+// 1: até a v0.2. 2: acrescenta cores próprias, textura, enfeites e semente (v0.3). A leitura do formato 1 continua valendo.
+export const BACKUP_FORMAT = 2;
 const MAX_ZIP = 2 * 1024 ** 3, MAX_FILE = 60 * 1024 ** 2, MAX_TOTAL = 3 * 1024 ** 3, MAX_ITEMS = 20000;
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const TYPE_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -107,6 +110,19 @@ export async function exportBackup() {
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 
+/** Cores, textura, enfeites e semente: só entra o que o app conhece; ausente continua ausente (ingresso com a aparência original). */
+function sanitizeLook(m, st) {
+  const out = { style: {}, extra: {} };
+  const colors = Object.fromEntries(Object.keys(COLOR_PARTS).filter((k) => isHex(st.colors?.[k])).map((k) => [k, st.colors[k].toUpperCase()]));
+  if (Object.keys(colors).length) out.style.colors = colors;
+  const texture = textureOf({ style: st });
+  if (texture) out.style.texture = texture;
+  const decor = sanitizeDecor(m.decor);
+  if (decor.length) out.extra.decor = decor;
+  if (Number.isInteger(m.seed) && m.seed > 0 && m.seed <= 0xFFFFFFFF) out.extra.seed = m.seed;
+  return out;
+}
+
 function sanitizeMemory(m) {
   if (!m || typeof m !== 'object' || !isId(m.id)) return null;
   if (!isValidISODate(m.date)) return null;
@@ -115,15 +131,16 @@ function sanitizeMemory(m) {
   if (m.crops && typeof m.crops === 'object') for (const [k, c] of Object.entries(m.crops)) {
     if (isId(k) && c && typeof c === 'object') crops[k] = { zoom: Math.min(5, Math.max(1, Number(c.zoom) || 1)), cx: Math.min(1, Math.max(0, Number(c.cx) || 0.5)), cy: Math.min(1, Math.max(0, Number(c.cy) || 0.5)), rot: [0, 90, 180, 270].includes(c.rot) ? c.rot : 0 };
   }
+  const look = sanitizeLook(m, st);
   return {
     id: m.id, number: Number.isInteger(m.number) && m.number >= 0 ? m.number : 0,
     title: str(m.title, 80) || 'Sem título', date: m.date, time: /^\d{2}:\d{2}$/.test(m.time) ? m.time : '',
     city: str(m.city, 60), location: str(m.location, 80), category: isId(m.category) ? m.category : '', description: str(m.description, 4000), quote: str(m.quote, 160),
     people: Array.isArray(m.people) ? m.people.filter((p) => typeof p === 'string').map((p) => p.slice(0, 60)).slice(0, 20) : [],
     coverPhotoId: isId(m.coverPhotoId) ? m.coverPhotoId : '', photoIds: Array.isArray(m.photoIds) ? m.photoIds.filter(isId).slice(0, 50) : [],
-    musicUrl: safeHttpUrl(m.musicUrl), theme: THEMES[m.theme] ? m.theme : 'purple-dream',
-    style: { font: FONTS[st.font] ? st.font : 'poppins', filter: FILTERS[st.filter] ? st.filter : 'none', border: BORDERS[st.border] ? st.border : 'regular', barcode: st.barcode !== false, qr: st.qr !== false, chrome: st.chrome !== false },
-    stickers: Array.isArray(m.stickers) ? m.stickers.filter((s) => STICKERS[s]) : ['star'], crops,
+    musicUrl: safeHttpUrl(m.musicUrl), theme: Object.hasOwn(THEMES, m.theme) ? m.theme : 'purple-dream',
+    style: { font: FONTS[st.font] ? st.font : 'poppins', filter: FILTERS[st.filter] ? st.filter : 'none', border: BORDERS[st.border] ? st.border : 'regular', barcode: st.barcode !== false, qr: st.qr !== false, chrome: st.chrome !== false, ...look.style },
+    stickers: Array.isArray(m.stickers) ? m.stickers.filter((s) => STICKERS[s]) : ['star'], crops, ...look.extra,
     favorite: m.favorite === true, demo: false, createdAt: str(m.createdAt, 40), updatedAt: str(m.updatedAt, 40),
   };
 }

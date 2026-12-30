@@ -97,7 +97,7 @@ export function newMemory() {
     id: uuid(), number: 0, title: '', date: '', time: '', city: '', location: '', category: '', description: '', quote: '',
     people: [], coverPhotoId: '', photoIds: [], musicUrl: '', theme: 'purple-dream',
     style: { font: 'poppins', filter: 'none', border: 'regular', barcode: true, qr: true, chrome: true },
-    stickers: ['star'], crops: {}, favorite: false, demo: false, createdAt: '', updatedAt: '',
+    stickers: ['star'], decor: [], seed: crypto.getRandomValues(new Uint32Array(1))[0] || 1, crops: {}, favorite: false, demo: false, createdAt: '', updatedAt: '',
   };
 }
 
