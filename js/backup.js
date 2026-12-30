@@ -237,8 +237,10 @@ export async function applyBackup(data, mode, onProgress) {
     if (mode === 'replace') for (const n of ['memories', 'photos', 'albums', 'categories']) await reqP(S(n).clear());
     const existingPhotos = new Set(mode === 'replace' ? [] : await reqP(S('photos').getAllKeys()));
     const valid = (id) => photoIds.has(id) || existingPhotos.has(id);
-    for (const r of records) await reqP(S('photos').put(r));
-    for (const c of data.categories) await reqP(S('categories').put(c));
+    // Ao mesclar, o que já existe aqui é mantido: um backup não troca foto nem categoria com o mesmo ID.
+    const existingCats = new Set(mode === 'replace' ? [] : await reqP(S('categories').getAllKeys()));
+    for (const r of records) if (!existingPhotos.has(r.id)) await reqP(S('photos').put(r));
+    for (const c of data.categories) if (!existingCats.has(c.id)) await reqP(S('categories').put(c));
     for (const m of data.memories) {
       const rec = { ...m, photoIds: m.photoIds.filter(valid) };
       if (!valid(rec.coverPhotoId)) rec.coverPhotoId = rec.photoIds[0] || '';
