@@ -129,7 +129,8 @@ select.chip { padding-right: 30px; appearance: none; background: #fff url("data:
 }
 .empty h2, .empty h3 { font-size: clamp(1.25rem, 5vw, 1.55rem); color: var(--deep); }
 .empty .chrome-star { width: 54px; height: 54px; }
-.empty__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.empty__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 100%; }
+.empty__actions .btn { max-width: 100%; white-space: normal; text-align: center; }
 .demo-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #fff5d9; color: #5a4300; margin-top: 16px; font-size: .92rem; }
 .demo-banner button { margin-left: auto; }
 
@@ -373,7 +374,7 @@ select.chip { padding-right: 30px; appearance: none; background: #fff url("data:
 .album-head { margin-top: 18px; }
 .album-count { color: var(--ink-2); font-weight: 600; margin-top: 4px; }
 .view-switch { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--lavender); flex: none; }
-.view-switch button { width: 44px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); padding: 0; }
+.view-switch button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); padding: 0; }
 .view-switch button[aria-pressed="true"] { background: #fff; color: var(--purple); box-shadow: var(--shadow-sm); }
 .view-switch svg { width: 22px; height: 22px; }
 .ticket-list { gap: 26px; }

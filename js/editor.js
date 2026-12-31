@@ -135,7 +135,7 @@ function showDraftStatus() {
   if (!statusEl || !draft) return;
   const failed = !!draft.error;
   statusEl.classList.toggle('is-error', failed);
-  statusEl.textContent = !draft.dirty ? '' : failed ? `${draft.error.code === 'quota' ? 'Sem espaço para guardar o rascunho.' : 'Ainda não deu para guardar o rascunho.'} Não feche esta tela.` : draft.savedRev === draft.rev && draft.rev >= 0 ? 'Rascunho guardado' : '';
+  statusEl.textContent = !draft.dirty ? '' : failed ? `${draft.error.code === 'quota' ? 'Sem espaço para guardar o rascunho.' : 'Ainda não deu para guardar o rascunho.'} Não feche esta tela.` : draft.savedRev === draft.rev && draft.rev >= 0 ? 'Rascunho guardado' : 'Guardando rascunho…';
 }
 export function renderEditor(sec) {
   sectionRef = sec;
@@ -175,6 +175,7 @@ const touch = () => {
   upsertDraft(toRecord(draft)); // o Início já mostra a memória em andamento, mesmo antes da gravação
   // Com o rascunho no endereço, recarregar a página volta exatamente para ele.
   if (!draft.editingId && /^#\/editor/.test(location.hash)) history.replaceState(null, '', `#/editor?rascunho=${draft.id}`);
+  showDraftStatus(); // não deixa “guardado” na tela enquanto há mudança a gravar
   clearTimeout(timer); timer = setTimeout(persist, AUTOSAVE_MS);
 };
 
