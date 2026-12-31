@@ -239,6 +239,7 @@ const GROUPS = {
       const { page } = await open(); await seed(page, [{}]);
       const r = await page.evaluate(async () => {
         const { state } = await import('./js/store.js'), { exportBlob } = await import('./js/export.js'), { buildBackup } = await import('./js/backup.js');
+        await new Promise((r) => setTimeout(r, 600)); // o app relê o banco logo depois de gravar e trocaria a foto alterada aqui
         const p = [...state.photos.values()][0]; p.blob = new Blob(['x'], { type: 'image/jpeg' }); p.blob.arrayBuffer = () => Promise.reject(new Error('NotReadableError'));
         return [(await exportBlob(state.memories[0], 'jpeg')).size, (await buildBackup()).missing.length];
       });
