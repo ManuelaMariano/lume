@@ -1,6 +1,6 @@
-// lume. — download e compartilhamento (PNG, JPEG, stories, post, PDF).
+// lume. — imagens do ingresso: “Salvar na galeria”, compartilhar e “Mais formatos”.
 // As imagens são redesenhadas no Canvas: não carregam EXIF, GPS nem outros metadados da foto original.
-import { el, toast, openModal, canvasToBlob, downloadBlob, slugify } from './utils.js';
+import { el, toast, openModal, canvasToBlob, downloadBlob, slugify, formatBytes, isValidISODate } from './utils.js';
 import { icon } from './icons.js';
 import { state, categoryName } from './store.js';
 import { renderTicketCanvas } from './tickets.js';
@@ -8,12 +8,19 @@ import { buildPDF, computeLayout, withPrintConfig } from './print.js';
 import { playSound } from './fx.js';
 
 export const FORMATS = {
-  png: { label: 'PNG alta qualidade', hint: '2700 × 900 px', mime: 'image/png', ext: 'png' },
-  jpeg: { label: 'JPEG', hint: '2700 × 900 px, arquivo menor', mime: 'image/jpeg', ext: 'jpg' },
-  story: { label: 'Stories', hint: '1080 × 1920 px', mime: 'image/png', ext: 'png', W: 1080, H: 1920 },
-  post: { label: 'Post', hint: '1080 × 1080 px', mime: 'image/png', ext: 'png', W: 1080, H: 1080 },
+  jpeg: { label: 'JPEG', hint: '2700 × 900 px, recomendado', mime: 'image/jpeg', ext: 'jpg' },
+  png: { label: 'PNG', hint: '2700 × 900 px, fundo transparente', mime: 'image/png', ext: 'png' },
+  story: { label: 'Stories', hint: '1080 × 1920 px', mime: 'image/png', ext: 'png', W: 1080, H: 1920, suffix: '-stories' },
+  post: { label: 'Quadrado', hint: '1080 × 1080 px', mime: 'image/png', ext: 'png', W: 1080, H: 1080, suffix: '-quadrado' },
   pdf: { label: 'PDF', hint: 'tamanho Médio, 15 × 5 cm', mime: 'application/pdf', ext: 'pdf' },
 };
+const JPEG_QUALITY = 0.95;
+
+/** Ex.: lume-noite-de-show-2026-12-30.jpg */
+export function fileName(m, format = 'jpeg', withBack = false) {
+  const f = FORMATS[format];
+  return ['lume', slugify(m.title), isValidISODate(m.date) ? m.date : ''].filter(Boolean).join('-') + (f.suffix || '') + (withBack ? '-frente-e-verso' : '') + `.${f.ext}`;
+}
 
 function paintBackdrop(ctx, W, H) {
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -30,8 +37,8 @@ function paintBackdrop(ctx, W, H) {
   ctx.fillText('lume.', W / 2, H - 44);
 }
 
-/** Gera o blob do formato pedido. */
-export async function exportBlob(m, format, { withBack = false } = {}) {
+/** Gera o arquivo do formato pedido. `photos` permite exportar um rascunho que ainda não foi salvo. */
+export async function exportBlob(m, format, { withBack = false, photos = state.photos } = {}) {
   const f = FORMATS[format];
   const opts = { quality: 'original', categoryName: categoryName(m.category) };
   if (format === 'pdf') {
@@ -41,13 +48,13 @@ export async function exportBlob(m, format, { withBack = false } = {}) {
   if (format === 'png' || format === 'jpeg') {
     const W = 2700, gap = 60;
     const bg = format === 'jpeg' ? '#FFFFFF' : undefined;
-    const front = await renderTicketCanvas(m, 'front', state.photos, W, { ...opts, background: bg });
-    if (!withBack) return canvasToBlob(front, f.mime, 0.92);
-    const back = await renderTicketCanvas(m, 'back', state.photos, W, { ...opts, background: bg });
+    const front = await renderTicketCanvas(m, 'front', photos, W, { ...opts, background: bg });
+    if (!withBack) return canvasToBlob(front, f.mime, JPEG_QUALITY);
+    const back = await renderTicketCanvas(m, 'back', photos, W, { ...opts, background: bg });
     const c = document.createElement('canvas'); c.width = W; c.height = front.height * 2 + gap;
     const ctx = c.getContext('2d'); if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height); }
     ctx.drawImage(front, 0, 0); ctx.drawImage(back, 0, front.height + gap);
-    return canvasToBlob(c, f.mime, 0.92);
+    return canvasToBlob(c, f.mime, JPEG_QUALITY);
   }
   // stories / post: ingresso inteiro, centralizado, sem deformar
   const c = document.createElement('canvas'); c.width = f.W; c.height = f.H;
@@ -58,55 +65,142 @@ export async function exportBlob(m, format, { withBack = false } = {}) {
   const y0 = (f.H - total) / 2 - (format === 'story' ? 30 : 0);
   const scale = 2;
   ctx.save(); ctx.shadowColor = 'rgba(80,0,120,.25)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
-  const front = await renderTicketCanvas(m, 'front', state.photos, tw * scale, opts);
+  const front = await renderTicketCanvas(m, 'front', photos, tw * scale, opts);
   ctx.drawImage(front, 60, y0, tw, th);
-  if (withBack) { const back = await renderTicketCanvas(m, 'back', state.photos, tw * scale, opts); ctx.drawImage(back, 60, y0 + th + gap, tw, th); }
+  if (withBack) { const back = await renderTicketCanvas(m, 'back', photos, tw * scale, opts); ctx.drawImage(back, 60, y0 + th + gap, tw, th); }
   ctx.restore();
   return canvasToBlob(c, f.mime);
 }
 
-export function openExportDialog(m, { mode = 'download' } = {}) {
-  const canShareFiles = !!(navigator.canShare && navigator.share);
-  let format = 'png', withBack = false, blob = null, token = 0;
-  const preview = el('div', { class: 'share-preview', 'aria-live': 'polite' }, el('p', { class: 'muted' }, 'Gerando prévia…'));
+// ---------------- Entrega: galeria, download e compartilhamento ----------------
+/** iPadOS se apresenta como Mac; o toque denuncia o aparelho. */
+export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const isAndroid = () => /Android/i.test(navigator.userAgent);
+export function canShareFile(file) {
+  try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch { return false; }
+}
+
+// A última imagem fica pronta de antemão: o iPhone só abre o menu de compartilhar logo depois do toque.
+const ready = new Map();
+export function prepareImage(m, { format = 'jpeg', withBack = false, photos } = {}) {
+  const make = async () => { const b = await exportBlob(m, format, { withBack, photos }); return new File([b], fileName(m, format, withBack), { type: b.type }); };
+  if (photos) return make();
+  const key = [m.id, m.updatedAt, m.title, format, withBack].join('|');
+  if (!ready.has(key)) {
+    const p = make(); ready.set(key, p);
+    p.catch(() => ready.delete(key));
+    while (ready.size > 2) ready.delete(ready.keys().next().value);
+  }
+  return ready.get(key);
+}
+
+let sharing = false;
+/** Abre o menu do sistema. Retorna 'shared', 'cancelled', 'gesture' (precisa de outro toque) ou 'failed'. */
+export async function shareFile(file) {
+  if (sharing) return 'cancelled';
+  sharing = true;
+  try { await navigator.share({ files: [file] }); return 'shared'; } catch (e) {
+    return e.name === 'AbortError' ? 'cancelled' : e.name === 'NotAllowedError' ? 'gesture' : 'failed';
+  } finally { sharing = false; }
+}
+
+function download(file) {
+  downloadBlob(file, file.name); playSound('pop');
+  // O navegador não informa ao site se o arquivo foi mesmo gravado, por isso falamos só em “download iniciado”.
+  if (isAndroid()) toast(`Download iniciado. A imagem costuma aparecer na galeria, no álbum Download, ou no app Arquivos, em Downloads: ${file.name}`, { timeout: 10000 });
+  else toast(`Download iniciado: ${file.name}`, { timeout: 6000 });
+}
+
+/** Janela com a imagem pronta: para um segundo toque no iPhone ou para salvar tocando e segurando. */
+function openImageSheet(file, { forShare = false } = {}) {
+  const url = URL.createObjectURL(file), shareable = canShareFile(file);
+  const label = forShare ? 'Compartilhar' : 'Salvar na galeria';
+  const go = el('button', { class: 'btn btn--primary btn--block', type: 'button', html: `${icon(forShare ? 'share' : 'download')}<span>${label}</span>` });
+  go.addEventListener('click', async () => {
+    const res = shareable ? await shareFile(file) : 'failed';
+    if (res === 'failed' || res === 'gesture') download(file); else report(res, forShare);
+    if (res !== 'cancelled') modal.close();
+  });
+  const modal = openModal({ title: 'Sua imagem está pronta', size: 'sm', onClose: () => setTimeout(() => URL.revokeObjectURL(url), 1000), content: el('div', { class: 'stack' },
+    el('img', { src: url, alt: 'Imagem do ingresso', class: 'ready-image' }),
+    el('p', { class: 'muted' }, isIOS() ? (shareable ? 'Toque no botão e escolha “Salvar Imagem”.' : 'Toque e segure na imagem e escolha “Salvar em Fotos”.') : 'Escolha como guardar a imagem.'),
+    go) });
+}
+function report(res, forShare) {
+  if (res === 'cancelled') toast(forShare ? 'Compartilhamento cancelado. Sua memória continua aqui.' : 'Você fechou o menu antes de salvar. É só tocar de novo quando quiser.');
+  else if (!forShare) toast('Se você escolheu “Salvar Imagem”, ela está no app Fotos.', { timeout: 6000 });
+}
+
+/** Salva a imagem do jeito que cada aparelho permite. */
+async function deliver(file) {
+  if (!isIOS()) return download(file);
+  if (!canShareFile(file)) return openImageSheet(file);
+  const res = await shareFile(file);
+  if (res === 'gesture' || res === 'failed') openImageSheet(file); else report(res, false);
+}
+async function deliverShare(file) {
+  const res = await shareFile(file);
+  if (res === 'gesture') openImageSheet(file, { forShare: true });
+  else if (res === 'failed') { toast('Não foi possível abrir o compartilhamento. Vamos baixar a imagem.', { type: 'error' }); download(file); } else report(res, true);
+}
+
+/** Botão que gera a imagem e a entrega; mostra que está preparando e aceita um toque por vez. */
+function imageButton(m, { label, ic, cls, action, photos }) {
+  const b = el('button', { class: cls, type: 'button', html: `${icon(ic)}<span></span>` });
+  const text = b.querySelector('span'); text.textContent = label;
+  b.addEventListener('click', async () => {
+    if (b.getAttribute('aria-busy') === 'true') return;
+    b.setAttribute('aria-busy', 'true');
+    const slow = setTimeout(() => { text.textContent = 'Preparando…'; }, 150);
+    try { await action(await prepareImage(typeof m === 'function' ? m() : m, { photos })); }
+    catch (e) { toast(`Não foi possível gerar a imagem. ${e.message || ''}`.trim(), { type: 'error', timeout: 8000 }); }
+    finally { clearTimeout(slow); text.textContent = label; b.removeAttribute('aria-busy'); }
+  });
+  return b;
+}
+export const galleryButton = (m, { cls = 'btn btn--primary', label = 'Salvar na galeria', photos } = {}) => imageButton(m, { label, ic: 'download', cls, action: deliver, photos });
+export const shareButton = (m, { cls = 'btn btn--outline' } = {}) => imageButton(m, {
+  label: 'Compartilhar', ic: 'share', cls,
+  action: async (file) => { if (canShareFile(file)) await deliverShare(file); else openExportDialog(typeof m === 'function' ? m() : m, { share: true }); },
+});
+
+/** “Mais formatos”: opções avançadas, fora do caminho principal. */
+export function openExportDialog(m, { share = false } = {}) {
+  let format = 'jpeg', withBack = false, file = null, token = 0, url = '';
+  const preview = el('div', { class: 'share-preview', 'aria-live': 'polite' });
   const status = el('p', { class: 'field__hint', 'aria-live': 'polite' });
-  const radios = el('div', { class: 'radio-cards' }, Object.entries(FORMATS).filter(([k]) => mode === 'download' || k !== 'pdf').map(([k, f]) => {
-    const i = el('input', { type: 'radio', name: 'fmt', value: k, checked: k === format });
-    i.addEventListener('change', () => { format = k; regen(); });
-    return el('label', { class: 'radio-card' }, i, el('span', {}, el('b', {}, f.label), el('small', {}, f.hint)));
+  const cards = (name, options, value, onChange) => el('div', { class: 'radio-cards' }, options.map(([k, label, hint]) => {
+    const i = el('input', { type: 'radio', name, value: k, checked: k === value });
+    i.addEventListener('change', () => { onChange(k); regen(); });
+    return el('label', { class: 'radio-card' }, i, el('span', {}, el('b', {}, label), hint ? el('small', {}, hint) : null));
   }));
-  const back = el('input', { type: 'checkbox' });
-  back.addEventListener('change', () => { withBack = back.checked; regen(); });
-  const dl = el('button', { class: `btn ${mode === 'download' ? 'btn--primary' : 'btn--outline'}`, type: 'button', html: `${icon('download')}<span>Baixar</span>`, disabled: true });
-  const sh = canShareFiles ? el('button', { class: `btn ${mode === 'share' ? 'btn--primary' : 'btn--outline'}`, type: 'button', html: `${icon('share')}<span>Compartilhar</span>`, disabled: true }) : null;
-  const filename = () => `lume-${slugify(m.title)}${format === 'story' ? '-stories' : format === 'post' ? '-post' : ''}.${FORMATS[format].ext}`;
+  const group = (legend, content) => el('fieldset', { class: 'field', style: { border: 0, padding: 0, margin: 0 } }, el('legend', { class: 'field__label' }, legend), content);
+  const save = el('button', { class: 'btn btn--primary', type: 'button', disabled: true, html: `${icon('download')}<span></span>` });
+  const send = el('button', { class: 'btn btn--outline', type: 'button', hidden: true, html: `${icon('share')}<span>Compartilhar</span>` });
   async function regen() {
-    const t = ++token; blob = null; dl.disabled = true; if (sh) sh.disabled = true;
-    preview.replaceChildren(el('p', { class: 'muted' }, 'Gerando prévia…'));
+    const t = ++token; file = null; save.disabled = true; send.hidden = true;
+    save.querySelector('span').textContent = format === 'pdf' ? 'Baixar PDF' : isIOS() ? 'Salvar na galeria' : 'Baixar';
+    preview.replaceChildren(el('p', { class: 'muted' }, 'Gerando prévia…')); status.textContent = '';
     try {
-      const b = await exportBlob(m, format, { withBack });
+      const f = await prepareImage(m, { format, withBack });
       if (t !== token) return;
-      blob = b;
+      file = f;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(f);
       preview.replaceChildren(format === 'pdf' ? el('p', {}, el('span', { html: icon('pdf'), style: { display: 'inline-block', width: '22px', verticalAlign: 'middle' } }), ' PDF com o ingresso em 15 × 5 cm, pronto para imprimir em escala 100%.')
-        : el('img', { src: URL.createObjectURL(b), alt: `Prévia: ${m.title}` }));
-      status.textContent = `${filename()} · ${(b.size / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
-      dl.disabled = false;
-      if (sh) sh.disabled = !navigator.canShare({ files: [new File([b], filename(), { type: b.type })] });
+        : el('img', { src: url, alt: `Prévia: ${m.title}` }));
+      status.textContent = `${f.name} · ${formatBytes(f.size)}`;
+      save.disabled = false; send.hidden = !canShareFile(f);
     } catch (e) { if (t === token) preview.replaceChildren(el('p', { class: 'field__error' }, e.message || 'Falha ao gerar a imagem.')); }
   }
-  dl.addEventListener('click', () => { if (blob) { downloadBlob(blob, filename()); playSound('pop'); toast('Download iniciado.'); } });
-  sh?.addEventListener('click', async () => {
-    if (!blob) return;
-    try { await navigator.share({ files: [new File([blob], filename(), { type: blob.type })], title: m.title }); }
-    catch (e) { if (e.name !== 'AbortError') { toast('Não foi possível compartilhar. Baixando o arquivo.', { type: 'error' }); downloadBlob(blob, filename()); } }
-  });
-  const content = el('div', { class: 'stack' },
-    el('fieldset', { class: 'field', style: { border: 0, padding: 0, margin: 0 } }, el('legend', { class: 'field__label' }, 'Formato'), radios),
-    el('label', { class: 'check' }, back, el('span', {}, 'Incluir o verso')),
+  save.addEventListener('click', () => { if (file) { if (format === 'pdf') download(file); else deliver(file); } });
+  send.addEventListener('click', () => { if (file) deliverShare(file); });
+  openModal({ title: 'Mais formatos', size: 'md', onClose: () => { token++; if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); }, content: el('div', { class: 'stack' },
+    share ? el('div', { class: 'notice notice--info' }, el('span', { html: icon('info') }), el('span', {}, 'Este navegador não compartilha arquivos diretamente. Baixe a imagem e envie pelo app que preferir.')) : null,
+    group('Formato', cards('fmt', Object.entries(FORMATS).map(([k, f]) => [k, f.label, f.hint]), format, (k) => { format = k; })),
+    group('Lados', cards('sides', [['front', 'Somente frente'], ['both', 'Frente e verso']], 'front', (k) => { withBack = k === 'both'; })),
     preview, status,
-    !canShareFiles && mode === 'share' ? el('div', { class: 'notice notice--info' }, el('span', { html: icon('info') }), el('span', {}, 'Este navegador não compartilha arquivos diretamente. Baixe a imagem e envie pelo app que preferir.')) : null,
-    el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, sh, dl),
-    el('p', { class: 'field__hint' }, 'Nada é enviado automaticamente. As imagens geradas não levam localização nem dados da câmera.'));
-  openModal({ title: mode === 'share' ? 'Compartilhar ingresso' : 'Baixar ingresso', content, size: 'md' });
+    el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, save, send),
+    el('p', { class: 'field__hint' }, 'Nada é enviado automaticamente. As imagens não levam localização nem dados da câmera.')) });
   regen();
 }

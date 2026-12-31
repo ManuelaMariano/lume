@@ -2,6 +2,7 @@
 @media (max-width: 360px) {
   .tabbar a { font-size: .72rem; } .tabbar a svg { width: 24px; height: 24px; }
   .detail__actions { grid-template-columns: repeat(3, 1fr); }
+  .resumed .btn { width: 100%; }
   .field-row { grid-template-columns: 1fr; }
 }
 @media (min-width: 640px) {

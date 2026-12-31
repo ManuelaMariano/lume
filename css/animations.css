@@ -1,5 +1,6 @@
 /* lume. — animações (desligadas com prefers-reduced-motion ou pela preferência do perfil) */
-@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Só opacidade: um transform na tela prende os elementos fixos (botões do editor, seleção) no Safari. */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } } @keyframes fade-out { to { opacity: 0; } }
 @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
 @keyframes sheet-out { to { transform: translateY(30px); opacity: 0; } }
