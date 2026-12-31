@@ -1,6 +1,6 @@
 // lume. — Service Worker. Cache versionado dos arquivos do app (os dados ficam no IndexedDB e nunca são apagados aqui).
 // A lista PRECACHE é gerada por `node tools/gen-precache.mjs`. Ao publicar mudanças, aumente VERSION.
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const CACHE = `lume-app-${VERSION}`;
 // <precache>
 const PRECACHE = [
@@ -12,6 +12,7 @@ const PRECACHE = [
   "./css/main.css",
   "./css/print.css",
   "./css/responsive.css",
+  "./js/album-export.js",
   "./js/app.js",
   "./js/art.js",
   "./js/backup.js",
@@ -34,6 +35,7 @@ const PRECACHE = [
   "./js/tickets.js",
   "./js/ui.js",
   "./js/utils.js",
+  "./js/zip.js",
   "./vendor/exifr-lite.js",
   "./vendor/fflate.js",
   "./vendor/jspdf.umd.min.js",
@@ -65,8 +67,9 @@ const PRECACHE = [
 ];
 // </precache>
 
+// `reload` ignora o cache HTTP do GitHub Pages: sem isso, uma versão nova podia nascer com arquivos antigos misturados.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -79,11 +82,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => { if (event.data === 'skipWaiting') self.skipWaiting(); });
 
-/** Só a própria página do app pode virar a cópia offline; um 404 ou outro arquivo aberto direto nunca a substitui. */
-const isAppPage = (url, res) => {
-  const base = new URL('./', self.location).pathname;
-  return (url.pathname === base || url.pathname === `${base}index.html`) && res.ok && res.type === 'basic' && /^text\/html/i.test(res.headers.get('Content-Type') || '');
-};
+/** Endereço da própria página do app (e não de outro arquivo ou de um caminho inexistente). */
+const isAppPage = (url) => { const base = new URL('./', self.location).pathname; return url.pathname === base || url.pathname === `${base}index.html`; };
+const cached = async (req) => (await caches.open(CACHE)).match(req, { ignoreSearch: true });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -91,19 +92,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // links externos (músicas) não passam pelo cache
   if (req.mode === 'navigate') {
+    // A página sai do mesmo cache dos scripts: HTML e código são sempre da mesma versão. A atualização chega pelo
+    // próprio Service Worker, que instala a versão nova por inteiro e espera a pessoa tocar em “Atualizar”.
     event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        if (isAppPage(url, fresh)) { const copy = fresh.clone(), c = await caches.open(CACHE); c.put('./index.html', copy); }
-        return fresh;
-      } catch {
-        return (await caches.match('./index.html', { ignoreSearch: true })) || Response.error();
-      }
+      const page = await cached('./index.html');
+      if (page && isAppPage(url)) return page;
+      try { return await fetch(req); } catch { return page || Response.error(); }
     })());
     return;
   }
   event.respondWith((async () => {
-    const hit = await caches.match(req, { ignoreSearch: true });
+    const hit = await cached(req);
     if (hit) return hit;
     try {
       const res = await fetch(req);

@@ -1,6 +1,6 @@
 {
   "name": "lume",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "lume. — diário fotográfico que transforma lembranças em ingressos colecionáveis e imprimíveis.",
   "private": true,
   "type": "module",
