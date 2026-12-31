@@ -47,7 +47,7 @@ const toStyle = async (page, id) => {
 const nav = (page, name) => page.locator('.editor__nav').getByRole('button', { name }).click();
 const tab = (page, name) => page.getByRole('tab', { name }).click();
 const add = (page, name) => page.getByRole('button', { name: `Adicionar ${name}`, exact: true }).click();
-const save = async (page) => { await nav(page, 'Revisar'); await nav(page, 'Salvar alterações'); await page.waitForSelector('.modal .detail'); await page.keyboard.press('Escape'); };
+const save = async (page) => { await nav(page, 'Revisar'); await nav(page, 'Guardar memória'); await page.waitForSelector('.modal .detail'); await page.keyboard.press('Escape'); };
 const stored = (page, id) => page.evaluate(async (id) => { const { get } = await import('./js/database.js'); return get('memories', id); }, id);
 /** Impressão digital dos pixels do arquivo gerado. */
 const print = (page, id, side = 'front', w = 1063) => page.evaluate(async ({ id, side, w }) => {

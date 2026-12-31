@@ -44,7 +44,7 @@ const skipTutorial = async (page) => { const b = page.getByRole('button', { name
 const clickNav = (page, name) => page.locator('.editor__nav').getByRole('button', { name }).click();
 const count = (page, store) => page.evaluate((s) => new Promise((res) => { const r = indexedDB.open('lume'); r.onsuccess = () => { const q = r.result.transaction(s).objectStore(s).count(); q.onsuccess = () => { res(q.result); r.result.close(); }; }; }), store);
 
-async function createMemory(page, { file, title, city = '', desc = '', music = '', useSuggestion = false, date = '2026-08-08' }) {
+async function createMemory(page, { file, title, city = '', desc = '', music = '', useSuggestion = false, date = '2026-08-08', open = true }) {
   await page.goto(`${URL0}#/editor`); await page.waitForSelector('#view-editor:not([hidden])');
   await page.setInputFiles('#pick-files', FX + file);
   await page.waitForSelector('.photo-strip__item');
@@ -57,9 +57,12 @@ async function createMemory(page, { file, title, city = '', desc = '', music = '
   if (music) await page.fill('#f-music', music);
   await clickNav(page, 'Continuar');
   await clickNav(page, 'Revisar');
-  await clickNav(page, 'Salvar ingresso');
-  await page.waitForSelector('.modal .detail');
+  await clickNav(page, 'Guardar memória');
+  await page.waitForSelector('.modal .saved');
+  if (open) await openSaved(page);
 }
+/** Da janela “Sua memória foi guardada!” para o ingresso. */
+async function openSaved(page) { await page.getByRole('button', { name: 'Abrir ingresso', exact: true }).click(); await page.waitForSelector('.modal .detail:not(.saved)'); }
 
 // ======================================================================
 const { ctx, page } = await newPage();
@@ -184,8 +187,8 @@ await test('Título extenso, foto de baixa resolução e alerta de impressão', 
   await page.fill('#f-date', '2025-12-31'); await page.fill('#f-city', 'Tiradentes');
   await page.waitForTimeout(500);
   assert(await page.getByText(/título é longo demais/).isVisible(), 'sem aviso de título longo');
-  await clickNav(page, 'Continuar'); await clickNav(page, 'Revisar'); await clickNav(page, 'Salvar ingresso');
-  await page.waitForSelector('.modal .detail');
+  await clickNav(page, 'Continuar'); await clickNav(page, 'Revisar'); await clickNav(page, 'Guardar memória');
+  await page.waitForSelector('.modal .saved'); await openSaved(page);
   await page.locator('.modal').getByRole('button', { name: 'Imprimir' }).click();
   await page.getByRole('radio', { name: /^Grande/ }).check();
   await page.waitForTimeout(500);
@@ -231,7 +234,7 @@ await test('Editar ingresso existente preservando dados', async () => {
   await page.fill('#f-city', 'Rio de Janeiro');
   await clickNav(page, 'Continuar');
   await page.getByRole('radio', { name: 'Pink Gloss' }).check();
-  await clickNav(page, 'Revisar'); await clickNav(page, 'Salvar alterações');
+  await clickNav(page, 'Revisar'); await clickNav(page, 'Guardar memória');
   await page.waitForSelector('.modal .detail');
   const m = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('lume'); r.onsuccess = () => { const q = r.result.transaction('memories').objectStore('memories').getAll(); q.onsuccess = () => res(q.result.filter((x) => x.city === 'Rio de Janeiro')); }; }));
   assert(m.length === 1 && m[0].theme === 'pink-gloss' && m[0].description, 'edição não gravada corretamente');
@@ -454,10 +457,10 @@ await test('Manifesto PWA com escopo relativo e ícones', async () => {
 await test('Aviso de onde ficam os dados no primeiro ingresso; lembrete de backup some após o backup', async () => {
   const b = await newPage(); await skipTutorial(b.page);
   globalThis.__page = b.page;
-  await createMemory(b.page, { file: 'grande.png', title: 'Primeira', date: '2026-01-01' });
+  await createMemory(b.page, { file: 'grande.png', title: 'Primeira', date: '2026-01-01', open: false });
   assert(await b.page.locator('.first-save-tip').isVisible(), 'aviso do primeiro ingresso ausente');
   await b.page.keyboard.press('Escape');
-  await createMemory(b.page, { file: 'grande.png', title: 'Segunda', date: '2026-01-02' });
+  await createMemory(b.page, { file: 'grande.png', title: 'Segunda', date: '2026-01-02', open: false });
   assert((await b.page.locator('.first-save-tip').count()) === 0, 'aviso repetido no segundo ingresso');
   await b.page.keyboard.press('Escape');
   await b.page.goto(`${URL0}#/inicio`); await b.page.waitForTimeout(400);
@@ -466,7 +469,7 @@ await test('Aviso de onde ficam os dados no primeiro ingresso; lembrete de backu
   await b.page.keyboard.press('Escape');
   await b.page.goto(`${URL0}#/inicio`); await b.page.waitForSelector('.backup-reminder');
   await b.page.screenshot({ path: OUT + '12-lembrete-backup.png' });
-  await b.page.locator('.backup-reminder').getByRole('button', { name: 'Fazer backup agora' }).click();
+  await b.page.locator('.backup-reminder').getByRole('button', { name: 'Fazer backup do Lume' }).click();
   const [dl] = await Promise.all([b.page.waitForEvent('download'), b.page.getByRole('button', { name: 'Baixar o arquivo' }).click()]);
   assert(/lume-backup-\d{4}-\d{2}-\d{2}\.zip/.test(dl.suggestedFilename()), 'nome do arquivo: ' + dl.suggestedFilename());
   await b.page.waitForTimeout(500);
