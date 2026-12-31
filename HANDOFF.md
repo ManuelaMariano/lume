@@ -1,6 +1,6 @@
 # HANDOFF — próximo desenvolvedor
 
-**Versão:** 0.4.0 (2026-12-31), “Álbum de memórias”, na branch `album-de-memorias`. **Não está na `main` nem no site: aguarda a aprovação da autora.** 71 testes automatizados e 47 etapas em celulares emulados passando no Chromium.
+**Versão:** 0.4.0 (2026-12-31), “Álbum de memórias”, aprovada pela autora em 2026-12-31 e levada para a `main`. 71 testes automatizados e 47 etapas em celulares emulados passando no Chromium.
 
 ## Ponto exato de parada
 Salvamento, rascunhos, Meu álbum, Salvar na galeria e backup prontos e testados sem aparelho real. A `main` alimenta o site: trabalhe em branch e peça o aval da autora antes de juntar.

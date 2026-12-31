@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
-## [0.4.0] — aguardando aprovação
+## [0.4.0] — 2026-12-31
 ### Corrigido
 - **Falha ao guardar ingressos com foto.** O app guardava uma referência ao arquivo da galeria; se o sistema o movia, apagava ou retirava a permissão, o navegador recusava a gravação e repetir nunca funcionava. Agora os bytes são copiados na escolha da foto.
 - Conexão com o banco encerrada pelo sistema deixava o app sem salvar até recarregar. Agora ela é reaberta e a gravação repetida.
