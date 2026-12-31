@@ -1,9 +1,9 @@
 // lume. — editor de memórias em quatro etapas (Fotografia, Informações, Personalização, Revisão).
-// O rascunho fica em memória durante a navegação e só é gravado no IndexedDB ao salvar.
+// Cada mudança é guardada como rascunho no IndexedDB. Uma falha ao salvar nunca limpa o formulário nem apaga o rascunho.
 import { $, el, toast, openModal, confirmDialog, isValidISODate, formatDateDots, safeHttpUrl, debounce, clamp, uuid, announce } from './utils.js';
 import { icon } from './icons.js';
 import { state, categoryName } from './store.js';
-import { newMemory, saveMemory, put } from './database.js';
+import { newMemory, saveMemory, put, saveDraft, saveDraftPhoto, deleteDraftPhoto, deleteDraft, loadDraft, freeSpace, StorageError } from './database.js';
 import { importPhoto, getBitmap, renderCroppedPhoto, DEFAULT_CROP, FILTERS, thumbURL, effectivePPI, PhotoError } from './photos.js';
 import { renderTicketSVG, layoutTicket, THEMES, FONTS, STICKERS, BORDERS, PHOTO_ASPECT, COLOR_PARTS, resolveColors, lowContrast, textureOf, seedOf } from './tickets.js';
 import { TEXTURES, TEXTURE_AREAS, DEFAULT_INTENSITY, textureNodes } from './textures.js';
@@ -12,29 +12,110 @@ import { sceneToSVG } from './scene.js';
 import { toHex, readable } from './color.js';
 import { createStage } from './stage.js';
 import { flipTicket } from './ui.js';
+import { galleryButton } from './export.js';
 import { navigate } from './app.js';
 import { playSound } from './fx.js';
 
 const STEPS = ['Foto', 'Informações', 'Estilo', 'Revisão'];
+const AUTOSAVE_MS = 500, SAVE_TIMEOUT = 45000;
 let draft = null;
 let saving = false;
+/** Rascunhos deixados de lado nesta sessão. Se o armazenamento falhar, eles continuam disponíveis aqui. */
+const parked = new Map();
 
 export function editorHasDraft() { return !!draft?.dirty; }
 
-/** Prepara o rascunho. Mantém o rascunho atual se for o mesmo alvo. */
-export function startEditor({ id = null, photoId = null } = {}) {
-  if (draft && draft.editingId === id && !photoId) return;
+// ---------------- Rascunho ----------------
+// O ID do rascunho é o do ingresso: há no máximo um por memória, e salvar de novo nunca cria outro ingresso.
+const makeDraft = (memory, extra = {}) => ({ id: memory.id, memory, newPhotos: new Map(), stored: new Set(), step: 1, editingId: null, dirty: false, rev: 0, savedRev: 0, error: null, ...extra });
+const toRecord = (d) => ({ id: d.id, memory: structuredClone(d.memory), step: d.step, editingId: d.editingId, suggestedDate: d.suggestedDate || '', suggestedTime: d.suggestedTime || '', updatedAt: new Date().toISOString() });
+
+let queue = Promise.resolve();
+let timer;
+/** Grava o rascunho, uma gravação por vez. Nunca lança: o resultado aparece no indicador e em `draft.error`. */
+function persist(d = draft) {
+  clearTimeout(timer);
+  if (!d?.dirty) return queue;
+  queue = queue.then(async () => {
+    if (d.closed || d.savedRev === d.rev) return;
+    const rev = d.rev, rec = toRecord(d);
+    try {
+      for (const p of [...d.newPhotos.values()]) if (!d.stored.has(p.id)) { await saveDraftPhoto(d.id, p); d.stored.add(p.id); }
+      if (d.closed) return;
+      await saveDraft(rec);
+      for (const id of [...d.stored]) if (!d.newPhotos.has(id)) { await deleteDraftPhoto(d.id, id); d.stored.delete(id); }
+      d.savedRev = rev; d.error = null;
+    } catch (e) { d.error = e; }
+    if (d === draft) showDraftStatus();
+  });
+  return queue;
+}
+const upsertDraft = (rec) => { state.drafts = [rec, ...state.drafts.filter((x) => x.id !== rec.id)]; };
+
+/** Rascunhos com algo a continuar, do mais recente ao mais antigo. */
+export function draftList() {
+  const map = new Map(state.drafts.map((d) => [d.id, d]));
+  for (const d of [...parked.values(), draft]) if (d?.dirty && !d.closed && !map.has(d.id)) map.set(d.id, toRecord(d));
+  return [...map.values()].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+}
+/** Apaga um rascunho. Só é chamado a pedido da pessoa ou quando o ingresso foi excluído. */
+export async function dropDraft(id) {
+  for (const d of [parked.get(id), draft?.id === id ? draft : null]) if (d) d.closed = true;
+  parked.delete(id);
+  if (draft?.id === id) draft = null;
+  state.drafts = state.drafts.filter((x) => x.id !== id);
+  await queue;
+  await deleteDraft(id);
+}
+
+async function restoreDraft(id) {
+  const kept = parked.get(id);
+  if (kept) { parked.delete(id); return kept; }
+  const rec = await loadDraft(id);
+  if (!rec?.memory) return null;
+  const photos = new Map(rec.photos.map((p) => [p.id, p]));
+  const m = { ...newMemory(), ...rec.memory };
+  m.photoIds = (m.photoIds || []).filter((x) => photos.has(x) || state.photos.has(x));
+  if (!m.photoIds.includes(m.coverPhotoId)) m.coverPhotoId = m.photoIds[0] || '';
+  return makeDraft(m, { newPhotos: photos, stored: new Set(photos.keys()), step: clamp(rec.step || 1, 1, STEPS.length), editingId: rec.editingId, dirty: true, suggestedDate: rec.suggestedDate, suggestedTime: rec.suggestedTime });
+}
+
+/**
+ * Prepara o editor. Mantém o rascunho aberto se o alvo for o mesmo; senão guarda o atual e abre o pedido.
+ * Sem alvo, continua a última memória nova que ficou pela metade. `fresh` começa outra sem apagar as anteriores.
+ */
+export async function startEditor({ id = null, photoId = null, draftId = null, fresh = false } = {}) {
+  const cur = draft;
+  if (cur) {
+    if (draftId ? cur.id === draftId : id ? cur.editingId === id : !cur.editingId && !photoId && !fresh) return;
+    if (cur.dirty) { parked.set(cur.id, cur); persist(cur); }
+    draft = null;
+  }
+  const target = draftId || id || (!photoId && !fresh ? draftList().find((d) => !d.editingId)?.id : null);
+  if (target) {
+    await queue;
+    let found = null;
+    try { found = await restoreDraft(target); } catch (e) { toast(e.message, { type: 'error', timeout: 8000 }); }
+    if (found) { draft = found; draft.resumed = true; return; }
+    if (draftId) toast('Esse rascunho não está mais guardado aqui.');
+  }
   if (id) {
     const m = state.memories.find((x) => x.id === id);
-    if (!m) { toast('Ingresso não encontrado.'); draft = null; return; }
-    draft = { memory: structuredClone(m), newPhotos: new Map(), step: 2, editingId: id, dirty: false };
-  } else {
-    if (draft && !draft.editingId && !photoId) return; // preserva rascunho de nova memória
-    const m = newMemory();
-    draft = { memory: m, newPhotos: new Map(), step: 1, editingId: null, dirty: false };
-    if (photoId && state.photos.has(photoId)) { m.photoIds = [photoId]; m.coverPhotoId = photoId; suggestFromPhoto(state.photos.get(photoId)); }
+    if (!m) { toast('Ingresso não encontrado.'); return; }
+    draft = makeDraft(structuredClone(m), { step: 2, editingId: id });
+    return;
   }
+  const m = newMemory();
+  draft = makeDraft(m);
+  if (photoId && state.photos.has(photoId)) { m.photoIds = [photoId]; m.coverPhotoId = photoId; suggestFromPhoto(state.photos.get(photoId)); }
 }
+
+/** Grava agora o que estiver pendente (troca de app, atualização do lume., saída do editor). */
+export const flushDraft = () => persist(draft);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDraft(); });
+window.addEventListener('pagehide', flushDraft);
+// Só avisa ao sair quando existe algo que o navegador ainda não conseguiu guardar.
+window.addEventListener('beforeunload', (e) => { if (draft?.dirty && !draft.closed && draft.savedRev !== draft.rev) { flushDraft(); e.preventDefault(); } });
 
 function photosMap() {
   const m = new Map(state.photos);
@@ -49,10 +130,15 @@ function suggestFromPhoto(p) {
   if (p.takenTime && !draft.memory.time) draft.suggestedTime = p.takenTime;
 }
 
-let sectionRef;
+let sectionRef, statusEl;
+function showDraftStatus() {
+  if (!statusEl || !draft) return;
+  const failed = !!draft.error;
+  statusEl.classList.toggle('is-error', failed);
+  statusEl.textContent = !draft.dirty ? '' : failed ? `${draft.error.code === 'quota' ? 'Sem espaço para guardar o rascunho.' : 'Ainda não deu para guardar o rascunho.'} Não feche esta tela.` : draft.savedRev === draft.rev && draft.rev >= 0 ? 'Rascunho guardado' : '';
+}
 export function renderEditor(sec) {
   sectionRef = sec;
-  if (!draft) startEditor({});
   if (!draft) { navigate('#/inicio', { replace: true }); return; }
   const m = draft.memory;
   const title = draft.editingId ? 'Editar ingresso' : 'Nova memória';
@@ -63,21 +149,34 @@ export function renderEditor(sec) {
   const steps = el('ol', { class: 'steps', 'aria-label': 'Etapas' }, STEPS.map((s, i) => el('li', { class: i + 1 < draft.step ? 'is-done' : '', 'aria-current': i + 1 === draft.step ? 'step' : null }, `${i + 1}. ${s}`)));
   const body = el('div', { class: 'editor__body stack' });
   const nav = el('div', { class: 'editor__nav' });
-  sec.replaceChildren(top, steps, body, nav);
+  statusEl = el('p', { class: 'draft-status', role: 'status' });
+  sec.replaceChildren(top, steps, statusEl, body, nav);
+  if (draft.resumed) body.append(el('div', { class: 'notice notice--info resumed', role: 'note' }, el('span', { html: icon('heart') }), el('span', {}, draft.editingId ? 'Suas mudanças neste ingresso estavam guardadas. Continue de onde parou.' : 'Sua memória estava guardada. Continue de onde parou.'),
+    draft.editingId ? null : el('button', { class: 'btn btn--sm btn--outline', type: 'button', onclick: () => navigate('#/editor?nova=1') }, 'Começar outra')));
+  showDraftStatus();
   [step1, step2, step3, step4][draft.step - 1](body, nav);
   sec.querySelector('h1').focus({ preventScroll: true });
 }
 function rerender() { renderEditor(sectionRef); window.scrollTo(0, 0); }
-function goto(step) { draft.step = step; rerender(); announce(`Etapa ${step}: ${STEPS[step - 1]}`); }
-function leave() { if (history.length > 1) history.back(); else navigate('#/inicio'); }
+function goto(step) { draft.step = step; draft.resumed = false; if (draft.dirty) { draft.rev++; persist(); } rerender(); announce(`Etapa ${step}: ${STEPS[step - 1]}`); }
+async function leave() { await Promise.race([persist(), new Promise((res) => setTimeout(res, 1500))]); if (history.length > 1) history.back(); else navigate('#/inicio'); }
 async function discard() {
   if (draft?.dirty) {
-    const ok = await confirmDialog({ title: 'Descartar alterações?', message: 'As alterações que ainda não foram salvas serão perdidas.', confirmLabel: 'Descartar', danger: true });
+    const ok = await confirmDialog({ title: 'Descartar alterações?', message: 'O rascunho e as mudanças que você ainda não guardou serão apagados deste aparelho.', confirmLabel: 'Descartar', danger: true });
     if (!ok) return;
   }
-  draft = null; navigate('#/inicio', { replace: true });
+  const { id } = draft || {};
+  if (id) dropDraft(id).catch(() => {}); // sai na hora; a limpeza termina em segundo plano
+  navigate('#/inicio', { replace: true });
 }
-const touch = () => { if (draft) draft.dirty = true; };
+const touch = () => {
+  if (!draft) return;
+  draft.dirty = true; draft.rev++;
+  upsertDraft(toRecord(draft)); // o Início já mostra a memória em andamento, mesmo antes da gravação
+  // Com o rascunho no endereço, recarregar a página volta exatamente para ele.
+  if (!draft.editingId && /^#\/editor/.test(location.hash)) history.replaceState(null, '', `#/editor?rascunho=${draft.id}`);
+  clearTimeout(timer); timer = setTimeout(persist, AUTOSAVE_MS);
+};
 
 function navButtons(nav, { back, next, nextLabel = 'Continuar', nextIcon = 'next' }) {
   nav.replaceChildren(...[
@@ -537,23 +636,57 @@ function step4(body, nav) {
   flipBtn.addEventListener('click', () => { const v = ft.flip(); flipBtn.setAttribute('aria-pressed', String(v)); flipBtn.querySelector('span').textContent = v ? 'Ver a frente' : 'Ver o verso'; });
   ft.root.addEventListener('click', () => flipBtn.click());
   body.append(ft.root, el('div', { style: { display: 'flex', justifyContent: 'center' } }, flipBtn),
-    lay.warnings.length ? el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('info') }), el('span', {}, lay.warnings.join(' '))) : null,
+    lay.warnings.length ? el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('info') }), el('span', {}, lay.warnings.join(' '))) : '',
     el('p', { class: 'muted', style: { textAlign: 'center' } }, 'Confira frente e verso. Você pode voltar e ajustar sem perder nada.'));
-  const saveBtn = el('button', { class: 'btn btn--primary', type: 'button', html: `${icon('check')}<span>${draft.editingId ? 'Salvar alterações' : 'Salvar ingresso'}</span>` });
-  saveBtn.addEventListener('click', async () => {
+  const d = draft, problem = el('div');
+  const newOnes = [...d.newPhotos.values()].filter((p) => m.photoIds.includes(p.id));
+  body.prepend(problem);
+  const need = newOnes.reduce((n, p) => n + p.blob.size + p.display.size + p.thumb.size, 0);
+  freeSpace().then((free) => { if (free !== null && free < need * 1.5 + 2e6 && !problem.childElementCount) problem.append(el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('warn') }), el('span', {}, 'O navegador está com pouco espaço. Se não der para guardar, você ainda pode salvar a imagem do ingresso.'))); });
+  const LABEL = 'Guardar memória ♡';
+  const saveBtn = el('button', { class: 'btn btn--primary', type: 'button', html: '<span></span>' });
+  const setLabel = (t) => { saveBtn.querySelector('span').textContent = t; };
+  setLabel(LABEL);
+  async function save() {
     if (saving) return;
-    saving = true; saveBtn.disabled = true; saveBtn.querySelector('span').textContent = 'Salvando…';
+    saving = true; saveBtn.disabled = true; setLabel('Guardando…');
     try {
-      const used = new Set(m.photoIds);
-      const newOnes = [...draft.newPhotos.values()].filter((p) => used.has(p.id));
-      const saved = await saveMemory(m, newOnes);
-      draft = null;
-      navigate(`#/ingresso/${saved.id}?novo=1`, { replace: true });
+      await queue; // espera o rascunho em andamento para não gravar as mesmas fotos ao mesmo tempo
+      let limit;
+      const late = new Promise((_, rej) => { limit = setTimeout(() => rej(new StorageError('O navegador demorou demais para responder.')), SAVE_TIMEOUT); });
+      const saved = await Promise.race([saveMemory(m, newOnes, { draftId: d.id }), late]).finally(() => clearTimeout(limit));
+      d.closed = true; clearTimeout(timer);
+      state.drafts = state.drafts.filter((x) => x.id !== d.id); parked.delete(d.id);
+      if (draft === d) { draft = null; navigate(`#/ingresso/${saved.id}?novo=1`, { replace: true }); }
     } catch (e) {
-      toast(e.message || 'Não foi possível salvar. Seu rascunho continua aqui.', { type: 'error', timeout: 8000 });
-      saveBtn.disabled = false; saveBtn.querySelector('span').textContent = 'Tentar salvar de novo';
+      console.warn('Falha ao guardar:', e.message, e.cause || '');
+      d.dirty = true; d.rev++; persist(d); // reforça o rascunho; tudo continua na tela
+      setLabel('Tentar novamente'); saveBtn.disabled = false;
+      problem.replaceChildren(saveProblem(e));
+      problem.scrollIntoView({ block: 'center' }); problem.querySelector('h2').focus({ preventScroll: true });
     } finally { saving = false; }
-  });
+  }
+  saveBtn.addEventListener('click', save);
+  /** Painel de falha: explica, garante que nada foi perdido e oferece saídas. */
+  function saveProblem(e) {
+    return el('section', { class: 'save-problem', role: 'alert' },
+      el('h2', { tabindex: '-1' }, 'Não deu para guardar agora'),
+      el('p', {}, 'Nada foi perdido. Suas fotos, textos e enfeites continuam aqui.'),
+      el('p', { class: 'field__hint' }, e.message || 'O navegador recusou a gravação.'),
+      el('div', { class: 'save-problem__actions' },
+        el('button', { class: 'btn btn--primary', type: 'button', onclick: save, html: `${icon('undo')}<span>Tentar novamente</span>` }),
+        galleryButton(m, { cls: 'btn btn--outline', label: 'Salvar imagem no dispositivo', photos }),
+        el('button', { class: 'btn btn--ghost', type: 'button', onclick: recover }, 'Recuperar rascunho')));
+  }
+  async function recover() {
+    await persist(d);
+    if (!d.error) {
+      // Relê o que está guardado: assim a pessoa vê exatamente o que voltaria depois de fechar o app.
+      try { const back = await restoreDraft(d.id); if (back) draft = back; } catch { /* mantém o que está na tela */ }
+    }
+    toast(d.error ? 'Seu rascunho está nesta tela, mas o navegador ainda não conseguiu guardá-lo. Não feche o lume.' : 'Rascunho recuperado, com fotos e textos.', { timeout: 6000 });
+    goto(1);
+  }
   nav.replaceChildren(el('button', { class: 'btn btn--ghost', type: 'button', onclick: () => goto(3) }, 'Voltar'), saveBtn);
   playSound('pop');
 }

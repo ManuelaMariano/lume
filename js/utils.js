@@ -170,10 +170,7 @@ export function openModal({ title, className = '', content, onClose, labelledBy,
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
     if (e.key === 'Tab') trapFocus(e, dialog);
   });
-  requestAnimationFrame(() => {
-    const first = dialog.querySelector('[autofocus]') || dialog;
-    first.focus();
-  });
+  (dialog.querySelector('[autofocus]') || dialog).focus({ preventScroll: true }); // já: um Esc rápido precisa alcançar a janela
   return { root, dialog, body, close };
 }
 /** Identifica um elemento focado de forma estável entre redesenhos (data-id do card + classe). */

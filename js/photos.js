@@ -8,6 +8,9 @@ export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_FILE_BYTES = 40 * 1024 * 1024;
 const DISPLAY_MAX = 1600;
 const THUMB_SIZE = 480;
+// Fotos acima destes limites são guardadas numa versão otimizada. 4096 px cobrem o ingresso Grande (18 cm) a 300 ppp
+// mesmo com zoom, e ficam abaixo do limite de canvas do iPhone (cerca de 16,7 milhões de pixels).
+const KEEP_MAX_SIDE = 4096, KEEP_MAX_BYTES = 10 * 1024 * 1024;
 
 export class PhotoError extends Error {}
 
@@ -17,6 +20,7 @@ function guessType(file) {
   if (/\.jpe?g$/.test(n)) return 'image/jpeg';
   if (/\.png$/.test(n)) return 'image/png';
   if (/\.webp$/.test(n)) return 'image/webp';
+  if (/\.hei[cf]$/.test(n)) return 'image/heic';
   return file.type || '';
 }
 
@@ -38,7 +42,16 @@ export async function decodeImage(blob) {
 
 const dims = (src) => ({ w: src.naturalWidth || src.width, h: src.naturalHeight || src.height });
 
-async function scaledJPEG(src, maxSide, quality = 0.86) {
+/** Só PNG e WebP podem ser transparentes; nesse caso convertemos para PNG, porque o JPEG preencheria o fundo. */
+function hasAlpha(src) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0, 64, 64);
+  const d = ctx.getImageData(0, 0, 64, 64).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+
+async function scaledBlob(src, maxSide, quality = 0.86, mime = 'image/jpeg') {
   const { w, h } = dims(src);
   const k = Math.min(1, maxSide / Math.max(w, h));
   const c = document.createElement('canvas');
@@ -46,7 +59,11 @@ async function scaledJPEG(src, maxSide, quality = 0.86) {
   const ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, c.width, c.height);
-  return canvasToBlob(c, 'image/jpeg', quality);
+  return releasing(c, mime, quality);
+}
+/** Gera o arquivo e devolve a memória do canvas na hora (o Safari demora a liberar sozinho). */
+async function releasing(c, mime, quality) {
+  try { return await canvasToBlob(c, mime, quality); } finally { c.width = c.height = 0; }
 }
 async function squareThumb(src) {
   const { w, h } = dims(src);
@@ -56,7 +73,7 @@ async function squareThumb(src) {
   const ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, THUMB_SIZE, THUMB_SIZE);
-  return canvasToBlob(c, 'image/jpeg', 0.82);
+  return releasing(c, 'image/jpeg', 0.82);
 }
 
 async function readExif(file) {
@@ -80,21 +97,36 @@ async function readExif(file) {
 
 /** Valida, lê metadados e gera versões reduzidas. Retorna o registro pronto para o IndexedDB. */
 export async function importPhoto(file, { demo = false } = {}) {
-  const type = guessType(file);
-  if (!ACCEPTED_TYPES.includes(type)) throw new PhotoError(`“${file.name || 'arquivo'}” não é JPEG, PNG ou WebP.`);
-  if (file.size > MAX_FILE_BYTES) throw new PhotoError(`“${file.name}” passa de 40 MB.`);
-  if (file.size < 64) throw new PhotoError(`“${file.name}” está vazio ou corrompido.`);
-  const blob = file.type === type ? file : new Blob([file], { type });
-  const img = await decodeImage(blob);
-  const { w, h } = dims(img);
-  if (!w || !h) throw new PhotoError('Imagem sem dimensões válidas.');
-  const [display, thumb, meta] = await Promise.all([scaledJPEG(img, DISPLAY_MAX), squareThumb(img), type === 'image/jpeg' || type === 'image/webp' ? readExif(blob) : {}]);
-  img.close?.();
-  return {
-    id: uuid(), blob, display, thumb, type, name: (file.name || 'foto').slice(0, 120), size: file.size,
-    width: w, height: h, takenAt: meta.takenAt || '', takenTime: meta.takenTime || '', exif: meta.exif || {},
-    favorite: false, demo, createdAt: new Date().toISOString(),
-  };
+  const type = guessType(file), heic = /^image\/hei[cf]/.test(type), label = file.name || 'arquivo';
+  if (!ACCEPTED_TYPES.includes(type) && !heic) throw new PhotoError(`“${label}” não é JPEG, PNG ou WebP.`);
+  if (file.size > MAX_FILE_BYTES) throw new PhotoError(`“${label}” passa de 40 MB.`);
+  if (file.size < 64) throw new PhotoError(`“${label}” está vazio ou corrompido.`);
+  // Copia os bytes já na escolha. O arquivo da galeria é só uma referência: se o sistema o mover, apagar ou retirar a
+  // permissão antes de salvar, a gravação falharia ("Failed to write blobs") e tentar de novo não resolveria.
+  let source;
+  try { source = new Blob([await file.arrayBuffer()], { type }); } catch { throw new PhotoError(`Não foi possível ler “${label}”. Se ela estiver só na nuvem, abra a foto na galeria e escolha de novo.`); }
+  let img;
+  try { img = await decodeImage(source); } catch (e) {
+    if (heic) throw new PhotoError(`Este navegador não abre fotos HEIC. Envie “${label}” como JPEG.`);
+    throw e;
+  }
+  try {
+    const { w, h } = dims(img);
+    if (!w || !h) throw new PhotoError('Imagem sem dimensões válidas.');
+    const meta = type === 'image/png' ? {} : await readExif(source);
+    let blob = source, width = w, height = h;
+    if (heic || Math.max(w, h) > KEEP_MAX_SIDE || source.size > KEEP_MAX_BYTES) {
+      const mime = type !== 'image/jpeg' && !heic && hasAlpha(img) ? 'image/png' : 'image/jpeg';
+      const smaller = await scaledBlob(img, KEEP_MAX_SIDE, 0.92, mime);
+      if (heic || smaller.size < source.size) { const k = Math.min(1, KEEP_MAX_SIDE / Math.max(w, h)); blob = smaller; width = Math.round(w * k); height = Math.round(h * k); }
+    }
+    const display = await scaledBlob(img, DISPLAY_MAX), thumb = await squareThumb(img);
+    return {
+      id: uuid(), blob, display, thumb, type: blob.type, name: (file.name || 'foto').slice(0, 120), size: blob.size,
+      width, height, takenAt: meta.takenAt || '', takenTime: meta.takenTime || '', exif: meta.exif || {},
+      favorite: false, demo, createdAt: new Date().toISOString(),
+    };
+  } finally { img.close?.(); }
 }
 
 // ---------- Cache de decodificação ----------
@@ -102,10 +134,12 @@ const bitmapCache = new Map();
 export async function getBitmap(photo, quality = 'display') {
   const key = `${photo.id}:${quality}`;
   if (bitmapCache.has(key)) { const v = bitmapCache.get(key); bitmapCache.delete(key); bitmapCache.set(key, v); return v; }
-  const src = quality === 'original' ? photo.blob : (photo.display || photo.blob);
-  const p = decodeImage(src);
+  // Original ilegível (acontecia com fotos salvas antes da v0.4): usa a versão de tela em vez de falhar.
+  const p = quality === 'original' ? decodeImage(photo.blob).catch((e) => { if (!photo.display) throw e; return decodeImage(photo.display); }) : decodeImage(photo.display || photo.blob);
   bitmapCache.set(key, p);
-  while (bitmapCache.size > 14) bitmapCache.delete(bitmapCache.keys().next().value);
+  // Originais abertas ocupam dezenas de MB: guardamos só as duas últimas.
+  const drop = (test, max) => { const ks = [...bitmapCache.keys()].filter(test); ks.slice(0, Math.max(0, ks.length - max)).forEach((k) => bitmapCache.delete(k)); };
+  drop((k) => k.endsWith(':original'), 2); drop((k) => !k.endsWith(':original'), 8);
   try { return await p; } catch (e) { bitmapCache.delete(key); throw e; }
 }
 export function forgetPhoto(id) { for (const k of [...bitmapCache.keys()]) if (k.startsWith(id)) bitmapCache.delete(k); }
@@ -186,7 +220,7 @@ export async function croppedPhotoURL(photo, crop, filter, outW, outH) {
   const p = (async () => {
     const bmp = await getBitmap(photo, 'display');
     const { canvas } = renderCroppedPhoto(bmp, crop || DEFAULT_CROP, filter, outW, outH);
-    return URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.9));
+    return URL.createObjectURL(await releasing(canvas, 'image/jpeg', 0.9));
   })();
   urlCache.set(key, p);
   if (urlCache.size > 80) { const [k, v] = urlCache.entries().next().value; urlCache.delete(k); v.then((u) => URL.revokeObjectURL(u)).catch(() => {}); }
@@ -198,6 +232,10 @@ export function thumbURL(photo) {
   if (!photo) return '';
   if (!thumbUrls.has(photo.id)) thumbUrls.set(photo.id, URL.createObjectURL(photo.thumb || photo.display || photo.blob));
   return thumbUrls.get(photo.id);
+}
+/** Libera as URLs de fotos que saíram da coleção. */
+export function releaseMissing(photos) {
+  for (const [k, u] of [...thumbUrls]) if (!photos.has(k.split(':')[0])) { URL.revokeObjectURL(u); thumbUrls.delete(k); }
 }
 export function displayURL(photo) {
   const k = `${photo.id}:d`;

@@ -2,7 +2,7 @@
 import { el, toast, openModal, confirmDialog, MONTHS, formatDateDots, uuid, announce } from './utils.js';
 import { icon } from './icons.js';
 import { state } from './store.js';
-import { put, deletePhoto, remove } from './database.js';
+import { put, savePhoto, deletePhoto, remove } from './database.js';
 import { importPhoto, thumbURL, displayURL, PhotoError } from './photos.js';
 import { navigate } from './app.js';
 
@@ -34,7 +34,7 @@ export function renderGallery(sec) {
     const files = [...fileInput.files]; fileInput.value = '';
     let n = 0;
     for (const f of files) {
-      try { await put('photos', await importPhoto(f)); n++; } catch (e) { toast(e instanceof PhotoError ? e.message : e.message || `Falha em “${f.name}”.`, { type: 'error' }); }
+      try { await savePhoto(await importPhoto(f)); n++; } catch (e) { toast(e instanceof PhotoError ? e.message : e.message || `Falha em “${f.name}”.`, { type: 'error' }); }
     }
     if (n) toast(`${n} foto${n > 1 ? 's' : ''} adicionada${n > 1 ? 's' : ''} ao acervo.`);
   });
