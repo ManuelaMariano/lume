@@ -28,8 +28,10 @@ Enfeites: vetor, contorno branco de adesivo recortado, sombra leve, brilhos de m
 - **Logo**: “lume.” Poppins 900 itálico, gradiente roxo, órbita elíptica fina (#b892ef) e estrela cromada de 4 pontas (`js/art.js`).
 - **Botão primário**: pílula, gradiente #a046ef → #7209B7 → #56078f, brilho interno, sombra roxa; ao pressionar desce 2px.
 - **Botão “+”**: quadrado 64px, raio 20px, mesmo gradiente.
-- **Barra inferior**: branca, raio 30px, borda #e8dcf8, sombra; 4 abas (Início, Acervo, Ingressos, Perfil); ativa com fundo lilás; respeita `safe-area-inset-bottom`.
+- **Barra inferior**: branca, raio 30px, borda #e8dcf8, sombra; 4 abas (Início, Acervo, Álbum, Perfil); ativa com fundo lilás; respeita `safe-area-inset-bottom`.
 - **Banner**: gradiente lilás, retícula branca mascarada, órbita, brilho cônico, câmera SVG flutuando e duas estrelas piscando.
+- **Meu álbum**: cada mês é uma página lilás com retícula e etiqueta inclinada de fita holográfica; legenda e botão de salvar sob o ingresso, nunca sobre ele.
+- **Falha ao guardar**: painel rosado claro, começa por “Nada foi perdido”, três ações empilhadas.
 - **Modais**: folha inferior no celular, centralizados ≥ 640px; foco preso e restaurado.
 
 ## Ingresso (unidades 900 × 300, proporção 3:1)

@@ -1,4 +1,4 @@
-# CONTEXTO — lume. (v0.3.1)
+# CONTEXTO — lume. (v0.4.0)
 
 Documento para quem continuar o projeto sem acesso à conversa original.
 
@@ -12,12 +12,12 @@ Diário fotográfico gratuito, em pt-BR, que transforma memórias (foto + histó
 Ver `DESIGN.md`. Paleta: #7209B7, #931DDB, #330047, #DCC5FF, #F2EAFF, #FFFFFF, #C0C0C0. Fontes: Poppins (títulos e texto) e Doto (datas em matriz de pontos).
 
 ## Arquitetura
-SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/privacidade`, `#/editor[/id][?foto=id]`, `#/ingresso/:id[?novo=1]`). Cada tela é uma `<section>` em `index.html` renderizada por uma função; a rolagem de cada tela é guardada ao sair. O detalhe do ingresso é um modal **roteado** (o botão Voltar fecha). Sem framework e sem build.
+SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/privacidade`, `#/editor[/id][?foto=id][?rascunho=id][?nova=1]`, `#/ingresso/:id[?novo=1]`). Cada tela é uma `<section>` em `index.html` renderizada por uma função; a rolagem de cada tela é guardada ao sair. O detalhe do ingresso é um modal **roteado** (o botão Voltar fecha). Sem framework e sem build.
 
 ### Módulos
 | Arquivo | Papel |
 |---|---|
-| `js/app.js` | init, rotas, Início, Ingressos (filtros/seleção/carregamento progressivo), detalhe, privacidade, registro do SW |
+| `js/app.js` | init, rotas, Início, Meu álbum (filtros/seleção/carregamento progressivo), detalhe, privacidade, registro do SW |
 | `js/tickets.js` | **modelo central**: `layoutTicket()` gera operações em unidades 900×300; `renderTicketSVG()` (tela) e `renderTicketCanvas()` (PNG/PDF/impressão) consomem as mesmas operações. Temas, fontes, bordas, adesivos. `resolveColors()` junta tema e ajustes; `textureOf()` valida o acabamento; `guards` são as caixas protegidas |
 | `js/scene.js` | descrição vetorial compartilhada (formas, grupos, degradês) desenhada em SVG e em Canvas |
 | `js/textures.js` | geradores das 10 texturas, com semente fixa e véu atrás dos textos |
@@ -25,14 +25,16 @@ SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/pr
 | `js/stage.js` | prévia interativa da etapa Estilo (toque, arrasto, ampliar, controles) |
 | `js/color.js` | mistura e contraste de cores |
 | `js/photos.js` | importação (tipo/tamanho), decodificação com `imageOrientation: 'from-image'`, EXIF (sem GPS), miniatura 480², versão de tela 1600px, `cropRect()` compartilhado, filtros por matriz de cor, cálculo de ppp |
-| `js/editor.js` | rascunho em memória, 4 etapas, recorte, validação, gravação única |
-| `js/database.js` | IndexedDB, migrações versionadas, transações, exclusão segura de fotos |
+| `js/editor.js` | 4 etapas, recorte, validação, rascunho automático em fila (500 ms), gravação e painel de falha |
+| `js/database.js` | IndexedDB, migrações, transações com reabertura da conexão, conferência da gravação, rascunhos, exclusão segura de fotos |
 | `js/store.js` | estado em memória + configurações/perfil |
 | `js/print.js` | tamanhos, `computeLayout()`, `backSlot()` (duplex), prévia, `window.print()`, PDF (jsPDF), folha de teste |
-| `js/export.js` | PNG/JPEG/stories/post/PDF, Web Share |
+| `js/export.js` | Salvar na galeria, Mais formatos, Web Share |
+| `js/album-export.js` | ZIP com um JPEG por ingresso |
+| `js/zip.js` | escrita de ZIP sem compressão, em partes |
 | `js/gallery.js` | Acervo, álbuns, visualizador |
 | `js/profile.js` | perfil, estatísticas, preferências, instalação, créditos, tutorial |
-| `js/backup.js` | ZIP (fflate), diálogo compartilhar/baixar, lembrete (`backupStatus`), validação/sanitização, mesclar/substituir em transação |
+| `js/backup.js` | ZIP (escrito por `zip.js`, lido com fflate), diálogo compartilhar/baixar, lembrete (`backupStatus`), validação/sanitização, mesclar/substituir em transação |
 | `js/demo.js` | demonstração (`demo: true`), excluída de backup e estatísticas |
 | `js/ui.js` | card do ingresso e virada 3D |
 | `js/fx.js` | flash, sons Web Audio |
@@ -43,7 +45,7 @@ SPA com rotas por hash (`#/inicio`, `#/acervo`, `#/ingressos`, `#/perfil`, `#/pr
 jsPDF 4.2.1 (carregado sob demanda), fflate 0.8.4, exifr 7.1.3 lite, qrcode-generator 2.0.4. Dev: playwright 1.63.0, pdfjs-dist 6.2.108. Node ≥ 18.
 
 ## Fluxo dos dados
-Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê EXIF) → rascunho (`draft.newPhotos`) → `saveMemory(memory, newPhotos)` numa transação → evento `lume:data` → `loadAll()` → re-render. Tela: `renderTicketSVG` com recorte em URL de objeto (cache). Saída: `renderTicketCanvas` com a foto **original**.
+Arquivo → `importPhoto()` (copia os bytes, valida, reduz se for enorme, decodifica, gera `display` e `thumb`, lê EXIF) → rascunho (`draft.newPhotos`) → autosave em `kv` → `saveMemory(memory, newPhotos, { draftId })` numa transação, relida e conferida → evento `lume:data` → `loadAll()` → re-render. Tela: `renderTicketSVG` com recorte em URL de objeto (cache). Saída: `renderTicketCanvas` com a foto **original**.
 
 ## Modelo do IndexedDB (banco `lume`, versão 1)
 - `memories` (keyPath `id`; índices `date`, `createdAt`):
@@ -51,7 +53,7 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 - `photos` (keyPath `id`): `{ id, blob (original), display (JPEG ≤1600px), thumb (JPEG 480²), type, name, size, width, height (já orientados), takenAt, takenTime, exif{make,model,iso,fNumber,exposureTime,focalLength}, favorite, demo, createdAt }`
 - `albums`: `{ id, name, photoIds[], createdAt }`
 - `categories`: `{ id, name, builtIn, order }` (padrões `cat-0`…`cat-9`)
-- `kv`: `settings` (inclui `lastBackupAt`, `backupSnoozeUntil`, `storageTipShown`), `profile` (foto como Blob), `memorySeq` (número sequencial das memórias)
+- `kv`: `settings` (inclui `lastBackupAt`, `backupSnoozeUntil`, `storageTipShown`), `profile` (foto como Blob), `memorySeq` (número sequencial das memórias), `draft:<id>` e `draft-photo:<id>:<foto>` (rascunhos)
 
 ### Migrações
 `MIGRATIONS` em `database.js`. Para mudar o esquema: aumente `DB_VERSION`, adicione `MIGRATIONS[n]` e **nunca altere migrações antigas**. O Service Worker não toca no IndexedDB.
@@ -71,13 +73,16 @@ Arquivo → `importPhoto()` (valida, decodifica, gera `display` e `thumb`, lê E
 - **Impressão**: folhas `.sheet` em mm + `@page { size: A4 …; margin: 0 }` injetado; orientamos escala 100%.
 - **Guarda dos dados**: sem servidor, a proteção é o backup. `openBackupDialog()` gera o ZIP antes do clique (o Web Share exige gesto recente) e oferece compartilhar ou baixar; `backupStatus()` decide o lembrete. GitHub como armazenamento foi avaliado e descartado para o público geral (exige conta e token); a sincronização planejada é com Google Drive `appDataFolder`.
 - **Backup**: fotos regeneram `display`/`thumb` na restauração; tudo gravado numa única transação.
-- **SW**: navegações *network-first* (pega atualizações), arquivos *cache-first*; só a página do app com resposta válida vira cópia offline; recarrega a página apenas quando a pessoa clica em “Atualizar”.
+- **Bytes, não `File`** (v0.4): o Chrome guarda um `File` como referência; se a galeria mexe no arquivo, a gravação falha para sempre. Sempre copiamos para um `Blob` próprio.
+- **Rascunhos em `kv`**: sem aumentar `DB_VERSION`, a 0.3.1 continua abrindo o banco se for preciso voltar.
+- **Galeria**: o site não sabe se a imagem foi mesmo gravada; as mensagens falam em download iniciado ou menu aberto.
+- **SW**: página e arquivos saem do cache da mesma versão, e a versão nova entra pelo aviso “Atualizar”; só a página do app com resposta válida vira cópia offline; recarrega a página apenas quando a pessoa clica em “Atualizar”.
 - **CSP** em `<meta>`: só `self`, `blob:` e `data:` para imagens.
 
 ## Estado dos recursos
 **Concluídos e testados (Chromium):** todas as etapas 1–10 do plano — ver lista no README e `TESTES.md`.
 **Parciais:** recorte só da capa; adesivos em posições fixas; “posição da foto” é feita pelo recorte; perfil sem recorte da foto; distribuição na folha sempre alinhada ao topo.
-**Pendentes:** testes em Safari/Firefox e aparelhos reais; impressão física; texto vetorial no ingresso do PDF; HEIC; rascunho persistente após recarregar.
+**Pendentes:** testes em Safari/Firefox e aparelhos reais; impressão física; texto vetorial no ingresso do PDF.
 
 ## Erros conhecidos
 - Nenhum erro de console nos testes automatizados.

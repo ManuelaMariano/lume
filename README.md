@@ -14,13 +14,13 @@ Um diário fotográfico que transforma lembranças em ingressos colecionáveis e
 
 ## Do show ao álbum
 
-Uma foto da noite, a cidade e a data do show viram a frente de um ingresso. No verso, cabe a história que só quem estava lá conhece. O **lume.** guarda esses bilhetes no celular ou imprime uma folha inteira para recortar e montar um álbum.
+Uma foto da noite, a cidade e a data do show viram a frente de um ingresso. No verso, cabe a história que só quem estava lá conhece. O **lume.** guarda esses bilhetes num álbum dentro do celular, salva a imagem de cada um e imprime uma folha inteira para recortar.
 
 Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para lugar nenhum.
 
-| Início | Ingressos | Detalhe | Impressão |
+| Início | Meu álbum | Detalhe | Impressão |
 |---|---|---|---|
-| ![Tela Início](docs/screenshots/inicio.png) | ![Tela Ingressos](docs/screenshots/ingressos.png) | ![Detalhe do ingresso](docs/screenshots/detalhe.png) | ![Configuração de impressão](docs/screenshots/impressao.png) |
+| ![Tela Início](docs/screenshots/inicio.png) | ![Meu álbum](docs/screenshots/ingressos.png) | ![Detalhe do ingresso](docs/screenshots/detalhe.png) | ![Configuração de impressão](docs/screenshots/impressao.png) |
 
 | Verso | Editor | Acervo | Computador |
 |---|---|---|---|
@@ -33,12 +33,15 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 | Versão | Disponibilidade |
 | --- | --- |
 | Web e aplicativo instalável pelo navegador | [manuelamariano.github.io/lume](https://manuelamariano.github.io/lume/) — testado automaticamente no Chromium; testes em celular real ainda pendentes ([TESTES.md](TESTES.md)). |
-| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão atual, v0.3.1) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
-| Android · APK | Planejado para uma segunda etapa. Nenhum instalador publicado. |
+| Código-fonte | [Baixar ZIP](https://github.com/ManuelaMariano/lume/archive/refs/heads/main.zip) (versão publicada) · ou `git clone https://github.com/ManuelaMariano/lume.git` · ou o botão verde **Code → Download ZIP** no GitHub |
+| No celular | Abra o site e use *Adicionar à tela inicial*. Não há aplicativo de loja nem APK. |
 
-<!-- Quando existir uma release assinada com o arquivo lume.apk, incluir [Baixar APK](https://github.com/ManuelaMariano/lume/releases/latest/download/lume.apk) -->
+## Funcionalidades
 
-## Funcionalidades (implementadas e testadas)
+- **Salvamento com conferência**: a foto é copiada para dentro do app na hora da escolha, a memória é gravada numa única transação e relida antes do aviso “Sua memória foi guardada! ✦”.
+- **Rascunho automático**: o que está no editor é guardado a cada mudança e volta depois de fechar ou recarregar a página. Se a gravação falhar, nada é apagado e aparecem *Tentar novamente*, *Salvar imagem no dispositivo* e *Recuperar rascunho*.
+- **Meu álbum**: páginas por mês, contagem, lista ou grade, busca por título ou lugar, filtros por ano, categoria e favoritos, ordem, seleção múltipla e tela ampliada.
+- **Salvar na galeria**: JPEG 2700 × 900 pronto em um toque. No iPhone e no iPad, abre o menu do sistema, que tem *Salvar Imagem*; no Android e no computador, baixa o arquivo. **Mais formatos** traz PNG, Stories, quadrado e PDF, só a frente ou frente e verso.
 
 - **Editor em 4 etapas** — Foto, Informações, Estilo e Revisão. Várias fotos por memória, escolha de capa, recorte com arrasto/zoom/rotação, orientação EXIF correta, sugestão da data de captura, validação em português.
 - **Ingresso 3:1** — foto à esquerda com estrela cromada, título, cidade, data em matriz de pontos, picote, recortes semicirculares e canhoto com código de barras decorativo e número da memória.
@@ -47,9 +50,9 @@ Tudo funciona **no navegador**, sem conta, sem servidor e sem enviar fotos para 
 - **10 texturas** de papel (holográfico, glitter, cromado, perolado, gel, jeans, xadrez, estrelado, corações, zebra), com intensidade e área de aplicação.
 - **Cartela com 25 enfeites Y2K** em vetor: arrastar, tamanho, rotação, espelhar, duplicar, posições prontas e desfazer.
 - 3 fontes, 6 filtros, 3 bordas e adesivos clássicos.
-- **Coleção** em coluna única, do mais recente ao mais antigo, com busca, filtros por ano/categoria/favoritos, seleção múltipla e carregamento progressivo.
 - **Impressão** — Pequeno 9×3 cm, Médio 15×5 cm, Grande 18×6 cm ou personalizado; A4 retrato/paisagem; margens, espaçamento, cópias, linhas de corte; frente e verso com ajuste para a borda de virada; **prévia real da folha**, `window.print()` e **PDF em milímetros**; folha de teste com régua de 100 mm; alerta de resolução (alvo 300 ppp).
-- **Download/compartilhamento** — PNG 2700×900, JPEG, Stories 1080×1920, Post 1080×1080 e PDF; Web Share API quando disponível. As imagens geradas não carregam EXIF nem GPS.
+- **Compartilhar** pelo menu do sistema quando o navegador permite. As imagens geradas não carregam EXIF nem GPS.
+- **Baixar fotos do álbum** — ZIP com um JPEG de cada ingresso, do álbum inteiro ou só dos selecionados.
 - **Acervo** — grade 3 colunas no celular, busca, ano, mês, favoritas, álbuns, visualização ampliada com navegação e dados da câmera (sem GPS); abrir o ingresso pela foto ou criar outro a partir dela.
 - **Perfil local** — foto, apelido, biografia, cor favorita, estatísticas reais, preferências de som/animação/flash, espaço usado, instalação, tutorial, privacidade.
 - **Backup ZIP** com fotos originais + JSON versionado; restauração validada com resumo, **mesclar ou substituir**, numa única transação (falhou → nada muda).
@@ -72,14 +75,16 @@ lume/
   sw.js                   Service Worker (lista gerada por tools/gen-precache.mjs)
   css/                    main, components, animations, responsive, print
   js/
-    app.js                inicialização, rotas, telas Início e Ingressos, detalhe
+    app.js                inicialização, rotas, telas Início e Meu álbum, detalhe
     tickets.js            MODELO CENTRAL do ingresso (layout → SVG na tela e Canvas no PNG/PDF)
     editor.js             editor em 4 etapas
     photos.js             importação, EXIF, miniaturas, recorte e filtros
-    database.js           IndexedDB, migrações, transações
+    database.js           IndexedDB, migrações, transações, rascunhos e conferência
     store.js              estado em memória
     print.js              folha A4, prévia, window.print, PDF
-    export.js             PNG, JPEG, stories, post, compartilhamento
+    export.js             Salvar na galeria, Mais formatos, compartilhamento
+    album-export.js       ZIP com as imagens do álbum
+    zip.js                escrita de ZIP sem carregar tudo na memória
     gallery.js            Acervo e álbuns
     profile.js            Perfil, preferências, tutorial
     backup.js             backup/restauração ZIP
@@ -111,7 +116,7 @@ Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e
 ```bash
 npm install                                    # instala playwright e pdfjs-dist (dev)
 npx playwright install chromium                # navegador de teste (uma vez)
-npm test                                       # 45 testes de aceitação, em 4 processos paralelos
+npm test                                       # 71 testes de aceitação, em processos paralelos
 npm run check                                  # checagens rápidas sem navegador
 ```
 Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).
@@ -126,10 +131,10 @@ Todos os caminhos são relativos e o Service Worker usa escopo `./`, então func
 
 ## Como a pessoa guarda as memórias
 
-1. **Ao salvar**, o ingresso fica gravado no navegador do aparelho (sem conta). No primeiro ingresso, o app explica isso.
-2. **Para ter uma cópia segura**, Perfil → *Fazer backup* (ou o lembrete no Início). No celular, escolha *Salvar no Drive, iCloud ou outro app*; no computador, *Baixar o arquivo* e guarde-o fora do aparelho.
+1. **Guardar memória ♡** grava o ingresso no navegador do aparelho (sem conta). No primeiro ingresso, o app explica isso.
+2. **Para ter uma cópia segura**, Perfil → *Fazer backup do Lume* (ou o lembrete no Início). No celular, escolha *Salvar no Drive, iCloud ou outro app*; no computador, *Baixar o arquivo* e guarde-o fora do aparelho.
 3. **Para recuperar** em outro aparelho ou navegador: Perfil → *Restaurar backup* → escolha o ZIP → *Mesclar* ou *Substituir*.
-4. **Para guardar só a imagem** de um ingresso: abra-o → *Baixar* ou *Compartilhar* (PNG, JPEG, stories, post ou PDF).
+4. **Para guardar só a imagem** de um ingresso: *Salvar na galeria*. Para todas de uma vez: *Baixar fotos do álbum*. As imagens não substituem o backup, porque não dá para editá-las de novo no app.
 
 ![Lembrete de backup](docs/screenshots/lembrete-backup.png)
 
@@ -140,10 +145,13 @@ As memórias ficam no **IndexedDB deste navegador**. Não há conta, rastreadore
 ## Limitações conhecidas
 
 - No PDF, o ingresso é uma imagem de 300 ppp (o texto não é vetorial); só a página complementar de textos longos é vetorial.
-- HEIC não é aceito (o Safari do iPhone normalmente converte para JPEG ao escolher a foto).
-- O rascunho do editor sobrevive à navegação dentro do app, mas não a recarregar a página.
+- HEIC só é aceito quando o próprio navegador sabe abrir o formato; nos outros, o app explica como converter. O Safari do iPhone normalmente entrega JPEG ao escolher a foto.
+- O site não consegue saber se a imagem chegou à galeria: ele avisa que o download começou ou que o menu foi aberto.
+- No Android, a imagem baixada vai para *Downloads*; a maioria das galerias mostra essa pasta, mas isso depende do aparelho.
+- Fotos com mais de 4096 px no lado maior ou 10 MB são reduzidas ao entrar (JPEG de alta qualidade). O arquivo da sua galeria não muda.
+- Navegação privada e limpeza dos dados do site apagam o álbum. O navegador também pode recusar o armazenamento persistente.
 - O recorte é ajustável apenas para a foto de capa; fotos extras do verso usam enquadramento central.
-- Testado automaticamente só no Chromium. Safari, Firefox, aparelhos reais e impressão física ainda precisam de teste manual (lista em [TESTES.md](TESTES.md)).
+- Testado automaticamente no Chromium e, em um roteiro avulso, no WebKitGTK (motor aparentado ao do Safari). Safari, Firefox, aparelhos reais e impressão física ainda precisam de teste manual (lista em [TESTES.md](TESTES.md)).
 
 ## Melhorias futuras
 

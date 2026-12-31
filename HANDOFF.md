@@ -1,9 +1,9 @@
 # HANDOFF — próximo desenvolvedor
 
-**Versão:** 0.3.1 (2026-12-30), correções de segurança, aprovada pela autora em 2026-12-30 e levada para a `main` · **Estado:** cores, texturas e enfeites Y2K na etapa Estilo; 45/45 testes automatizados passando no Chromium.
+**Versão:** 0.4.0 (2026-12-31), “Álbum de memórias”, na branch `album-de-memorias`. **Não está na `main` nem no site: aguarda a aprovação da autora.** 71/71 testes automatizados passando no Chromium.
 
 ## Ponto exato de parada
-Todas as 10 etapas do plano foram implementadas: identidade e navegação, IndexedDB, editor, coleção/detalhe, impressão/PDF/download, acervo/álbuns/perfil, backup, PWA/offline, animações/acessibilidade/responsividade, testes e documentação. O repositório é `ManuelaMariano/lume`. A `main` alimenta o site: trabalhe em branch e peça o aval da autora antes de juntar. `node tests/comparacao.mjs` gera a comparação visual (original + quatro combinações).
+Salvamento, rascunhos, Meu álbum, Salvar na galeria e backup prontos e testados sem aparelho real. A `main` alimenta o site: trabalhe em branch e peça o aval da autora antes de juntar.
 
 ## Como rodar
 ```bash
@@ -12,10 +12,13 @@ npm install && npx playwright install chromium && npm test
 ```
 
 ## Primeira tarefa a fazer
-**Teste de impressão física** (roteiro no fim de `TESTES.md`) e testes no iPhone/Safari. São os riscos principais que não puderam ser verificados aqui. Registre os resultados em `TESTES.md` e ajuste `js/print.js` se precisar.
+**Testar em celular de verdade** (roteiro em `TESTES.md`): escolher foto da galeria, guardar, fechar e reabrir, Salvar na galeria e Compartilhar no Android e no iPhone. Depois, a impressão física.
 
-## Depois
-Seguir `ROADMAP.md`. A próxima funcionalidade decidida é a **sincronização com Google Drive** (v0.3) — precisa que a autora crie o Client ID no Google Cloud antes. Antes de qualquer mudança, leia `AGENTS.md` — especialmente as regras para preservar os dados (migrações do IndexedDB e `VERSION` do `sw.js`).
+## Cuidados desta versão
+- Os rascunhos ficam no store `kv` (`draft:<id>` e `draft-photo:<id>:<foto>`) para não aumentar `DB_VERSION`: um banco mais novo impediria a 0.3.1 de abrir numa eventual volta.
+- Nunca guarde um `File` direto no IndexedDB; copie os bytes (`js/photos.js`).
+- A autora pediu para não usar Supabase, login, banco externo, APK nem serviços pagos nesta etapa. O item Google Drive do `ROADMAP.md` só anda se ela retomar.
+- Antes de qualquer mudança, leia `AGENTS.md`.
 
 ## Para publicar no GitHub Pages
 ```bash

@@ -2,6 +2,28 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] — aguardando aprovação
+### Corrigido
+- **Falha ao guardar ingressos com foto.** O app guardava uma referência ao arquivo da galeria; se o sistema o movia, apagava ou retirava a permissão, o navegador recusava a gravação e repetir nunca funcionava. Agora os bytes são copiados na escolha da foto.
+- Conexão com o banco encerrada pelo sistema deixava o app sem salvar até recarregar. Agora ela é reaberta e a gravação repetida.
+- Foto original ilegível não impede mais abrir, exportar nem fazer backup: usa-se a versão reduzida, com aviso.
+- Botões fixos do editor paravam no meio da tela no motor WebKit.
+- Texto “null” na revisão de memórias sem algumas informações; Esc rápido não fechava janelas.
+
+### Adicionado
+- Rascunho automático, que volta depois de fechar ou recarregar, e “Continue de onde parou” no Início.
+- Conferência da gravação antes de confirmar, com Tentar novamente, Salvar imagem no dispositivo e Recuperar rascunho em caso de falha.
+- **Meu álbum**: páginas por mês, contagem, lista ou grade, busca por lugar, filtro por categoria, ordem e tela ampliada.
+- **Salvar na galeria** em um toque (JPEG) e “Mais formatos”; nomes como `lume-show-2026-12-30.jpg`.
+- “Baixar fotos do álbum” (ZIP com JPEGs) e estado do armazenamento no Perfil.
+- 26 testes em `tests/album.mjs`.
+
+### Alterado
+- “Salvar ingresso” virou “Guardar memória ♡”; a aba Ingressos virou Álbum (os endereços antigos continuam valendo).
+- Fotos acima de 4096 px ou 10 MB são reduzidas ao entrar; o backup é montado sem carregar tudo na memória e valida números e espaço ao restaurar.
+- O Service Worker abre a página e os arquivos sempre da mesma versão e só mexe no próprio cache.
+- Banco (versão 1) e formato de backup (2) não mudaram: dá para voltar à 0.3.1 sem perder dados.
+
 ## [0.3.1] — 2026-12-30
 ### Segurança
 - fflate 0.8.4: um ZIP malformado travava a aba ao restaurar ([GHSA-px8p-9vwx-vf98](https://github.com/advisories/GHSA-px8p-9vwx-vf98)). Agora é recusado com mensagem.

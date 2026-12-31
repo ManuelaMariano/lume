@@ -2,7 +2,9 @@
 
 Ordem de prioridade (a impressão continua sendo o foco do produto).
 
-## v0.3 — Sincronização com Google Drive (decidido)
+## Sincronização com Google Drive (em espera)
+Em 2026-12-31 a autora pediu, para esta etapa, nada de login nem banco externo. Só retomar se ela pedir.
+
 Objetivo: “Entrar com Google” e ter as memórias em vários aparelhos, ainda sem servidor próprio.
 - Google Identity Services (modelo de token, só no navegador) + Drive API v3 na pasta oculta `appDataFolder` (escopo `drive.appdata` — o app só vê os próprios arquivos).
 - Reaproveitar o formato do backup: um `manifest.json` + `photos/<id>.jpg` + `data/*.json`; enviar só o que mudou (`updatedAt`).
@@ -25,16 +27,15 @@ Objetivo: “Entrar com Google” e ter as memórias em vários aparelhos, ainda
 ## v0.5 — Editor
 9. Recorte das fotos extras do verso; reordenar fotos.
 10. Adesivos arrastáveis e mais adesivos próprios.
-11. Rascunho persistente no IndexedDB (sobrevive a recarregar).
 12. Recorte da foto do perfil.
 
 ## v0.6 — Coleção
-13. Ordenação alternativa (criação, título), filtro por cidade/pessoa.
+13. Filtro por pessoa.
 14. Linha do tempo anual e “neste dia”.
 15. Exportar a coleção inteira como PDF de álbum.
 
 ## Ideias
-- Suporte a HEIC via decodificador local (avaliar licença e tamanho).
+- HEIC por decodificador local: `libheif` avaliado e não adotado (LGPL, cerca de 1,4 MB, exigiria afrouxar a CSP).
 - Tema escuro da interface.
 - GitHub como sincronização avançada (token pessoal colado nas configurações) — avaliado e não priorizado: exige conta e token técnico, inadequado para o público geral.
 - Compartilhar ingresso como link (exigiria hospedagem — fora do escopo atual “sem servidor”).

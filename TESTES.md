@@ -1,4 +1,39 @@
-# TESTES — lume. v0.3.1
+# TESTES — lume. v0.4.0
+
+## Álbum de memórias (2026-12-31, branch `album-de-memorias`)
+
+### 1. Automatizados (Chromium sem interface, Playwright 1.63.0, Linux)
+`npm run check` sem falhas; `npm test`: **71 de 71** (45 anteriores + 26 novos em `tests/album.mjs`), 0 erros de console.
+
+| Grupo | O que cobre | Resultado |
+|---|---|---|
+| salvar | foto que some ou muda antes de guardar; conexão encerrada; fechar e reabrir o navegador; toque duplo sem duplicar; armazenamento indisponível desde o início | ✔ 5 de 5 |
+| rascunho | recarregar no meio da edição; rascunho de edição e descarte; falta de espaço simulada e real (cota do Chromium); navegador que recusa Blobs; gravação não confirmada na releitura | ✔ 6 de 6 |
+| fotos | redução de foto 9000 × 6000; HEIC sem suporte; original ilegível; imagem exportada comparada com a tela | ✔ 4 de 4 |
+| galeria | download no Android; menu do sistema e cancelamento no iPhone; iPhone sem compartilhamento; formatos e dimensões; janela depois de guardar | ✔ 5 de 5 |
+| album | contagem, meses, busca, filtros, grade; ampliar e excluir; ZIP de imagens; backup e mesclar sem duplicar; banco da versão anterior; telas de 320 a 1440 px | ✔ 6 de 6 |
+
+A falha de salvamento foi reproduzida na v0.3.1 (arquivo movido e conexão encerrada) antes da correção.
+
+### 2. Emulação
+- Android e iPhone nos testes acima são **perfis emulados no Chromium** (tamanho, toque e identificação do navegador), com um menu de compartilhar falso. Provam as escolhas do código, não o comportamento do sistema.
+- Roteiro avulso no **WebKitGTK 2.52.6** (motor aparentado ao do Safari, em Linux): criar, recuperar rascunho, guardar, exportar, backup, mesclar e ZIP do álbum ✔. Esse motor não tem `navigator.share` nem `storage.persist`.
+- Atualização 0.3.1 → 0.4.0 pelo aviso “Atualizar” e volta à 0.3.1, no Chromium: memória, foto (por hash), perfil e sequência idênticos ✔.
+
+### 3. Aparelhos reais: nenhum teste feito
+Pendente no Android (Chrome, Samsung Internet) e no iPhone (Safari, app na tela inicial):
+1. Criar uma memória com foto da galeria e outra pela câmera; tocar em Guardar memória.
+2. Fechar o navegador por completo, reabrir e conferir o álbum.
+3. Começar outra memória, fechar no meio e reabrir: o rascunho deve estar no Início.
+4. Salvar na galeria e procurar a imagem na Galeria (Android, pasta Downloads) ou em Fotos (iPhone, *Salvar Imagem*).
+5. Compartilhar no WhatsApp e no Instagram.
+6. Fazer backup do Lume, guardar o ZIP e restaurar com Mesclar.
+7. Instalar na tela inicial e abrir em modo avião.
+
+Também sem teste: Firefox, Safari de verdade, leitores de tela, impressão em papel e álbuns com centenas de fotos.
+
+---
+# Registro da v0.3.1
 
 ## Segurança (2026-12-30, branch `correcoes-seguranca`)
 Mesmo ambiente da seção abaixo. `npm run check` sem falhas; `npm test`: **45 de 45** (40 anteriores + 5 novos em `tests/seguranca.mjs`). Os 5 novos falham na v0.3.0.
