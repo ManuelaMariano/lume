@@ -116,7 +116,7 @@ Alternativas sem Node: `python3 -m http.server` numa pasta **acima** de `lume` e
 ```bash
 npm install                                    # instala playwright e pdfjs-dist (dev)
 npx playwright install chromium                # navegador de teste (uma vez)
-npm test                                       # 71 testes de aceitação, em processos paralelos
+npm test                                       # 71 testes e a jornada em 4 celulares emulados
 npm run check                                  # checagens rápidas sem navegador
 ```
 Para usar um Chrome já instalado: `CHROME_PATH=/caminho/do/chrome npm test`. Resultados em `tests/output/` (ignorado pelo Git). Relatório em [TESTES.md](TESTES.md).

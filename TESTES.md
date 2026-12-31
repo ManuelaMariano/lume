@@ -15,7 +15,13 @@
 
 A falha de salvamento foi reproduzida na v0.3.1 (arquivo movido e conexão encerrada) antes da correção.
 
+Na última execução completa, 70 de 71 passaram; a falha era do próprio teste “original ilegível” (corrida com a releitura do banco). Corrigido o teste, ele passou 10 vezes seguidas. O código do app não mudou por isso.
+
 ### 2. Emulação
+- **Jornada por toque em 4 celulares emulados** (`tests/celular.mjs`): Pixel 7, Galaxy S9+, iPhone 13 (com áreas seguras) e iPhone SE, processador 4x mais lento. 47 de 47 etapas: tutorial, criar, guardar, Salvar na galeria, compartilhar e cancelar, fechar e reabrir, recuperar rascunho, editar, celular deitado, e servidor desligado (abrir, criar, guardar, baixar). Rodar: `node tests/celular.mjs`.
+- **Instalação do PWA no Chrome de computador**: instalado, servidor desligado, aberto pelo atalho em janela própria ✔. No celular só foram conferidos os critérios de instalação.
+- O simulador revelou, e foi corrigido: Início vazio mais largo que a tela em 320 px, o que tirava o “Pular” do tutorial do alcance do toque; “Rascunho guardado” visível antes de a última digitação ser gravada; botões de lista e grade com 38 px de altura (agora 44).
+- O emulador completo do Android não foi usado: o contêiner não tem aceleração de virtualização e a rede bloqueia o download. O simulador de iPhone só existe no macOS.
 - Android e iPhone nos testes acima são **perfis emulados no Chromium** (tamanho, toque e identificação do navegador), com um menu de compartilhar falso. Provam as escolhas do código, não o comportamento do sistema.
 - Roteiro avulso no **WebKitGTK 2.52.6** (motor aparentado ao do Safari, em Linux): criar, recuperar rascunho, guardar, exportar, backup, mesclar e ZIP do álbum ✔. Esse motor não tem `navigator.share` nem `storage.persist`.
 - Atualização 0.3.1 → 0.4.0 pelo aviso “Atualizar” e volta à 0.3.1, no Chromium: memória, foto (por hash), perfil e sequência idênticos ✔.

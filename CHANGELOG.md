@@ -8,6 +8,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Conexão com o banco encerrada pelo sistema deixava o app sem salvar até recarregar. Agora ela é reaberta e a gravação repetida.
 - Foto original ilegível não impede mais abrir, exportar nem fazer backup: usa-se a versão reduzida, com aviso.
 - Botões fixos do editor paravam no meio da tela no motor WebKit.
+- Início vazio ficava mais largo que telas de 320 px e o “Pular” do tutorial não respondia ao toque.
 - Texto “null” na revisão de memórias sem algumas informações; Esc rápido não fechava janelas.
 
 ### Adicionado
@@ -16,7 +17,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - **Meu álbum**: páginas por mês, contagem, lista ou grade, busca por lugar, filtro por categoria, ordem e tela ampliada.
 - **Salvar na galeria** em um toque (JPEG) e “Mais formatos”; nomes como `lume-show-2026-12-30.jpg`.
 - “Baixar fotos do álbum” (ZIP com JPEGs) e estado do armazenamento no Perfil.
-- 26 testes em `tests/album.mjs`.
+- 26 testes em `tests/album.mjs` e jornada em celulares emulados em `tests/celular.mjs`.
 
 ### Alterado
 - “Salvar ingresso” virou “Guardar memória ♡”; a aba Ingressos virou Álbum (os endereços antigos continuam valendo).
