@@ -1,11 +1,12 @@
 // lume. — backup e restauração em ZIP (fflate, MIT).
 // O ZIP contém arquivos reais (fotos originais + JSON). A restauração valida tudo antes de gravar
 // e usa uma única transação: se algo falhar, a coleção atual permanece intacta.
-import { zipSync, unzipSync, strToU8, strFromU8 } from '../vendor/fflate.js';
+import { unzipSync, strToU8, strFromU8 } from '../vendor/fflate.js';
+import { createZip } from './zip.js';
 import { el, toast, openModal, confirmDialog, downloadBlob, todayISO, isValidISODate, safeHttpUrl, formatBytes } from './utils.js';
 import { icon } from './icons.js';
 import { state, saveSettings } from './store.js';
-import { tx, DB_VERSION, notify, kvGet } from './database.js';
+import { tx, DB_VERSION, notify, kvGet, freeSpace } from './database.js';
 import { decodeImage, ACCEPTED_TYPES } from './photos.js';
 import { THEMES, FONTS, STICKERS, BORDERS, COLOR_PARTS, textureOf } from './tickets.js';
 import { sanitizeDecor } from './decor.js';
@@ -14,39 +15,43 @@ import { FILTERS } from './photos.js';
 
 // 1: até a v0.2. 2: acrescenta cores próprias, textura, enfeites e semente (v0.3). A leitura do formato 1 continua valendo.
 export const BACKUP_FORMAT = 2;
-const MAX_ZIP = 2 * 1024 ** 3, MAX_FILE = 60 * 1024 ** 2, MAX_TOTAL = 3 * 1024 ** 3, MAX_ITEMS = 20000;
+const MAX_ZIP = 2 * 1024 ** 3, MAX_FILE = 60 * 1024 ** 2, MAX_TOTAL = 3 * 1024 ** 3, MAX_ITEMS = 20000, MAX_NUMBER = 1000000;
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const TYPE_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-const u8 = async (blob) => new Uint8Array(await blob.arrayBuffer());
 
 /** Gera o ZIP do backup. Retorna { blob, filename, counts } ou null se não houver nada. */
 export async function buildBackup() {
   const mems = state.memories.filter((m) => !m.demo);
   const photos = [...state.photos.values()].filter((p) => !p.demo);
   if (!mems.length && !photos.length) return null;
-  const files = {};
+  const zip = createZip(), missing = [];
   const photoMeta = [];
   for (const p of photos) {
-    const path = `photos/${p.id}.${EXT[p.type] || 'jpg'}`;
-    files[path] = [await u8(p.blob), { level: 0 }];
+    let path = `photos/${p.id}.${EXT[p.type] || 'jpg'}`;
+    // Original ilegível (podia ocorrer antes da v0.4): guarda a versão de tela em vez de perder a foto ou falhar tudo.
+    try { await zip.add(path, new Uint8Array(await p.blob.arrayBuffer())); } catch {
+      missing.push(p.name);
+      if (!p.display) continue;
+      path = `photos/${p.id}.jpg`;
+      try { await zip.add(path, new Uint8Array(await p.display.arrayBuffer())); } catch { continue; }
+    }
     const { blob, display, thumb, ...meta } = p;
     photoMeta.push({ ...meta, file: path });
   }
   const profile = { ...state.profile };
-  if (profile.photo instanceof Blob) { files['profile/avatar.jpg'] = [await u8(profile.photo), { level: 0 }]; profile.photo = 'profile/avatar.jpg'; } else profile.photo = null;
+  if (profile.photo instanceof Blob) { await zip.add('profile/avatar.jpg', profile.photo); profile.photo = 'profile/avatar.jpg'; } else profile.photo = null;
   const json = (o) => strToU8(JSON.stringify(o, null, 2));
-  files['data/memories.json'] = json(mems);
-  files['data/photos.json'] = json(photoMeta);
-  files['data/albums.json'] = json(state.albums.map((a) => ({ ...a, photoIds: a.photoIds.filter((id) => state.photos.get(id) && !state.photos.get(id).demo) })));
-  files['data/categories.json'] = json(state.categories);
-  files['data/profile.json'] = json(profile);
-  files['data/settings.json'] = json({ ...state.settings, memorySeq: await kvGet('memorySeq', 0) });
-  files['manifest.json'] = json({ app: 'lume', kind: 'backup', format: BACKUP_FORMAT, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), counts: { memories: mems.length, photos: photos.length, albums: state.albums.length } });
-  files['LEIA-ME.txt'] = strToU8('Backup do lume.\nEste arquivo contém suas fotos originais e os dados dos seus ingressos.\nAs fotos podem conter o local e a data gravados pela câmera: não envie este arquivo a outras pessoas.\nPara restaurar: abra o lume., vá em Perfil → Restaurar backup e escolha este ZIP.\nGuarde-o em local seguro.\n');
-  const zipped = zipSync(files, { level: 6 });
-  return { blob: new Blob([zipped], { type: 'application/zip' }), filename: `lume-backup-${todayISO()}.zip`, counts: { memories: mems.length, photos: photos.length } };
+  await zip.add('data/memories.json', json(mems));
+  await zip.add('data/photos.json', json(photoMeta));
+  await zip.add('data/albums.json', json(state.albums.map((a) => ({ ...a, photoIds: a.photoIds.filter((id) => state.photos.get(id) && !state.photos.get(id).demo) }))));
+  await zip.add('data/categories.json', json(state.categories));
+  await zip.add('data/profile.json', json(profile));
+  await zip.add('data/settings.json', json({ ...state.settings, memorySeq: await kvGet('memorySeq', 0) }));
+  await zip.add('manifest.json', json({ app: 'lume', kind: 'backup', format: BACKUP_FORMAT, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), counts: { memories: mems.length, photos: photoMeta.length, albums: state.albums.length } }));
+  await zip.add('LEIA-ME.txt', strToU8('Backup do lume.\nEste arquivo contém suas fotos originais e os dados dos seus ingressos.\nAs fotos podem conter o local e a data gravados pela câmera: não envie este arquivo a outras pessoas.\nPara restaurar: abra o lume., vá em Perfil → Restaurar backup e escolha este ZIP.\nGuarde-o em local seguro.\n'));
+  return { blob: zip.finish(), filename: `lume-backup-${todayISO()}.zip`, counts: { memories: mems.length, photos: photoMeta.length }, missing };
 }
 
 async function markBackupDone() {
@@ -74,8 +79,8 @@ export async function snoozeBackup(days = 7) {
 export async function openBackupDialog() {
   const status = el('p', { class: 'muted', 'aria-live': 'polite' }, 'Preparando o arquivo com suas fotos e ingressos…');
   const actions = el('div', { class: 'stack' });
-  const modal = openModal({ title: 'Guardar uma cópia', size: 'sm', content: el('div', { class: 'stack' },
-    el('p', {}, 'O backup junta todas as suas fotos originais e ingressos num único arquivo. Guarde-o fora deste aparelho — por exemplo no Google Drive, no iCloud ou mandando para você mesma.'),
+  const modal = openModal({ title: 'Fazer backup do Lume', size: 'sm', content: el('div', { class: 'stack' },
+    el('p', {}, 'Este arquivo guarda suas memórias por completo, para restaurar e continuar editando depois. Deixe-o fora deste aparelho, por exemplo no Google Drive ou no iCloud.'),
     el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('info') }), el('span', {}, 'As fotos vão como foram tiradas e podem conter o local e a data gravados pela câmera. Envie o arquivo só para você. Para mostrar um ingresso a alguém, use “Compartilhar” no próprio ingresso.')),
     status, actions) });
   let pack;
@@ -85,26 +90,18 @@ export async function openBackupDialog() {
   let canShare = false;
   try { canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch { canShare = false; }
   status.textContent = `${pack.counts.memories} ingresso(s) e ${pack.counts.photos} foto(s) · ${formatBytes(pack.blob.size)}`;
+  if (pack.missing.length) actions.append(el('div', { class: 'notice', role: 'note' }, el('span', { html: icon('warn') }), el('span', {}, `Não foi possível ler o arquivo original de ${pack.missing.length} foto(s). Quando havia uma versão reduzida, ela entrou no backup.`)));
   const done = async (msg) => { await markBackupDone(); toast(msg, { timeout: 6000 }); modal.close(); };
   const shareBtn = canShare ? el('button', { class: 'btn btn--primary btn--block', type: 'button', html: `${icon('share')}<span>Salvar no Drive, iCloud ou outro app</span>` }) : null;
   const dlBtn = el('button', { class: `btn ${canShare ? 'btn--outline' : 'btn--primary'} btn--block`, type: 'button', html: `${icon('download')}<span>Baixar o arquivo</span>` });
   shareBtn?.addEventListener('click', async () => {
-    try { await navigator.share({ files: [file], title: 'Backup do lume.' }); await done('Backup enviado. Confira se ele chegou ao destino escolhido.'); }
+    try { await navigator.share({ files: [file] }); await done('Confira se o arquivo chegou ao destino que você escolheu.'); }
     catch (e) { if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use “Baixar o arquivo”.', { type: 'error' }); }
   });
-  dlBtn.addEventListener('click', async () => { downloadBlob(pack.blob, pack.filename); await done('Backup baixado. Mova o arquivo para um lugar seguro, fora deste aparelho.'); });
+  dlBtn.addEventListener('click', async () => { downloadBlob(pack.blob, pack.filename); await done('Download do backup iniciado. Depois, copie o arquivo para um lugar seguro, fora deste aparelho.'); });
   actions.append(...[shareBtn, dlBtn,
     !canShare ? el('p', { class: 'field__hint' }, 'Depois de baixar, envie o arquivo para o seu Google Drive, iCloud, e-mail ou um pendrive.') : null,
-    el('p', { class: 'field__hint' }, 'Para recuperar: Perfil → Restaurar backup. O arquivo contém suas fotos; guarde-o com cuidado.')].filter(Boolean));
-}
-
-/** Compatibilidade: baixa direto, sem diálogo. */
-export async function exportBackup() {
-  const pack = await buildBackup();
-  if (!pack) { toast('Ainda não há memórias para salvar no backup.'); return; }
-  downloadBlob(pack.blob, pack.filename);
-  await markBackupDone();
-  toast(`Backup pronto (${formatBytes(pack.blob.size)}). Guarde o arquivo com cuidado.`, { timeout: 6000 });
+    el('p', { class: 'field__hint' }, 'Para recuperar: Perfil → Restaurar backup. Quer só as imagens dos ingressos? Use “Baixar fotos do álbum”.')].filter(Boolean));
 }
 
 // ---------------- Validação ----------------
@@ -134,7 +131,7 @@ function sanitizeMemory(m) {
   }
   const look = sanitizeLook(m, st);
   return {
-    id: m.id, number: Number.isInteger(m.number) && m.number >= 0 ? m.number : 0,
+    id: m.id, number: Number.isInteger(m.number) && m.number >= 0 && m.number <= MAX_NUMBER ? m.number : 0,
     title: str(m.title, 80) || 'Sem título', date: m.date, time: /^\d{2}:\d{2}$/.test(m.time) ? m.time : '',
     city: str(m.city, 60), location: str(m.location, 80), category: isId(m.category) ? m.category : '', description: str(m.description, 4000), quote: str(m.quote, 160),
     people: Array.isArray(m.people) ? m.people.filter((p) => typeof p === 'string').map((p) => p.slice(0, 60)).slice(0, 20) : [],
@@ -205,7 +202,11 @@ export async function readBackup(file) {
   const profileRaw = parseJSON(files, 'data/profile.json', {}) || {};
   const profile = { nickname: str(profileRaw.nickname, 40), bio: str(profileRaw.bio, 240), color: /^#[0-9A-Fa-f]{6}$/.test(profileRaw.color) ? profileRaw.color : '#7209B7', photo: files['profile/avatar.jpg'] ? new Blob([files['profile/avatar.jpg']], { type: 'image/jpeg' }) : null };
   const settingsRaw = parseJSON(files, 'data/settings.json', {}) || {};
-  const memorySeq = Number.isInteger(settingsRaw.memorySeq) ? settingsRaw.memorySeq : Math.max(0, ...memories.map((m) => m.number));
+  const highest = memories.reduce((n, m) => Math.max(n, m.number), 0);
+  // Contador só vale se fizer sentido; um valor absurdo quebraria a numeração dos próximos ingressos.
+  const memorySeq = Number.isInteger(settingsRaw.memorySeq) && settingsRaw.memorySeq >= highest && settingsRaw.memorySeq <= MAX_NUMBER ? settingsRaw.memorySeq : highest;
+  const when = Date.parse(manifest.exportedAt);
+  manifest.exportedAt = when > 0 && when <= Date.now() + 86400000 ? new Date(when).toISOString() : '';
   const settings = { sound: !!settingsRaw.sound, animations: settingsRaw.animations !== false, flash: settingsRaw.flash !== false, onboarded: true, tutorialSeen: true };
   const dupMem = new Set(memories.map((m) => m.id)).size !== memories.length;
   if (dupMem) warnings.push('Havia ingressos repetidos no backup; mantivemos uma cópia de cada.');
@@ -232,6 +233,8 @@ export async function applyBackup(data, mode, onProgress) {
     try { records.push(await buildPhotoRecord(data.photos[i])); } catch { data.warnings.push(`Foto “${data.photos[i].meta.name}” corrompida; ignorada.`); }
   }
   const photoIds = new Set(records.map((r) => r.id));
+  const need = records.reduce((n, p) => n + p.blob.size + p.display.size + p.thumb.size, 0), free = await freeSpace();
+  if (free !== null && free < need) throw new Error(`Este backup precisa de ${formatBytes(need)} e o navegador tem cerca de ${formatBytes(free)} livres.`);
   await tx(['memories', 'photos', 'albums', 'categories', 'kv'], 'readwrite', async (t) => {
     const S = (n) => t.objectStore(n);
     if (mode === 'replace') for (const n of ['memories', 'photos', 'albums', 'categories']) await reqP(S(n).clear());
@@ -285,7 +288,7 @@ export function openRestoreDialog() {
         el('b', {}, 'Resumo do backup'),
         el('ul', { style: { margin: '6px 0 0', paddingLeft: '18px' } },
           el('li', {}, `${data.memories.length} ingresso(s), ${data.photos.length} foto(s), ${data.albums.length} álbum(ns)`),
-          el('li', {}, `Criado em ${new Date(data.manifest.exportedAt).toLocaleString('pt-BR')}`),
+          el('li', {}, data.manifest.exportedAt ? `Criado em ${new Date(data.manifest.exportedAt).toLocaleString('pt-BR')}` : 'Data de criação não informada'),
           dups ? el('li', {}, `${dups} ingresso(s) já existem aqui. Ao mesclar, fica a versão editada mais recentemente.`) : null))),
       ...data.warnings.map((w) => el('div', { class: 'notice' }, el('span', { html: icon('warn') }), el('span', {}, w))),
       el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } }, mergeBtn, replBtn), progress);

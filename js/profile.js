@@ -3,9 +3,10 @@ import { el, toast, openModal, confirmDialog, formatBytes, formatDateDots } from
 import { icon } from './icons.js';
 import { chromeStarIcon } from './art.js';
 import { state, saveSettings, saveProfile, realMemories, hasDemo } from './store.js';
-import { clearAll, storageEstimate, removeDemo, requestPersistence } from './database.js';
+import { clearAll, storageEstimate, removeDemo, requestPersistence, isPersisted } from './database.js';
 import { importPhoto, PhotoError } from './photos.js';
 import { openBackupDialog, openRestoreDialog, backupStatus } from './backup.js';
+import { openAlbumImagesDialog } from './album-export.js';
 import { loadDemo } from './demo.js';
 import { ctx, updateAvatar, navigate } from './app.js';
 
@@ -22,13 +23,15 @@ export function renderProfile(sec) {
   if (p.photo instanceof Blob) avatar.append(el('img', { src: URL.createObjectURL(p.photo), alt: '' })); else avatar.innerHTML = icon('user');
   const storage = el('span', { class: 'muted' }, 'calculando…');
   storageEstimate().then((e) => { storage.textContent = e ? `${formatBytes(e.usage)} usados${e.quota ? ` de ${formatBytes(e.quota)} disponíveis` : ''}` : 'não informado por este navegador'; });
+  const safe = el('span');
+  isPersisted().then((ok) => { safe.textContent = ok ? ' · O navegador aceitou não apagar suas memórias sozinho.' : ' · O navegador ainda pode apagar os dados se faltar espaço no aparelho.'; });
   const sw = (label, key, hint) => {
     const i = el('input', { type: 'checkbox', checked: !!state.settings[key] });
     i.addEventListener('change', () => saveSettings({ [key]: i.checked }));
     return el('label', { class: 'switch' }, el('span', {}, label, hint ? el('small', { class: 'muted', style: { display: 'block', fontWeight: 500 } }, hint) : null), i);
   };
   const item = (ic, label, fn, cls = '') => el('button', { class: cls, type: 'button', onclick: fn, html: `${icon(ic)}<span></span>` }, );
-  const menu = (rows) => el('div', { class: 'menu-list' }, rows.map(([ic, label, fn, cls]) => { const b = item(ic, label, fn, cls); b.querySelector('span').textContent = label; return b; }));
+  const menu = (rows) => el('div', { class: 'menu-list' }, rows.map(([ic, label, fn, cls, hint]) => { const b = item(ic, label, fn, cls); b.querySelector('span').append(label, hint ? el('small', {}, hint) : ''); return b; }));
 
   sec.replaceChildren(
     el('h1', { class: 'page-title', id: 'h-perfil', style: { marginTop: '18px' } }, 'Perfil'),
@@ -43,13 +46,14 @@ export function renderProfile(sec) {
       hasDemo() ? el('p', { class: 'field__hint', style: { marginTop: '6px' } }, 'Os números não incluem a demonstração.') : null),
     el('section', { class: 'section', 'aria-labelledby': 'h-prefs' }, el('h2', { class: 'section__title', id: 'h-prefs', style: { marginBottom: '6px' } }, 'Preferências'),
       sw('Animações e efeitos', 'animations', 'Também respeitamos o “reduzir movimento” do sistema'), sw('Flash ao criar ingresso', 'flash'), sw('Sons de câmera e impressora', 'sound', 'Sons curtos gerados pelo próprio app'),
-      el('p', { class: 'field__hint', style: { marginTop: '8px' } }, 'Espaço usado: ', storage)),
+      el('p', { class: 'field__hint', style: { marginTop: '8px' } }, 'Espaço usado: ', storage, safe)),
     el('section', { class: 'section', 'aria-labelledby': 'h-data' }, el('h2', { class: 'section__title', id: 'h-data', style: { marginBottom: '12px' } }, 'Seus dados'),
-      el('div', { class: 'notice notice--info', style: { marginBottom: '12px' } }, el('span', { html: icon('lock') }), el('span', {}, 'Suas memórias ficam somente neste navegador. Trocar de aparelho, usar navegação privada ou limpar os dados do site pode apagá-las. Faça backups e guarde o arquivo com cuidado: ele contém suas fotos.')),
+      el('div', { class: 'notice notice--info', style: { marginBottom: '12px' } }, el('span', { html: icon('lock') }), el('span', {}, 'Suas memórias ficam guardadas neste dispositivo. Faça um backup de vez em quando para levá-las sempre com você. ♡ Elas podem sumir se você limpar os dados do site ou usar navegação privada.')),
       el('p', { class: 'field__hint', style: { margin: '0 0 10px' } }, lastBackupText()),
       menu([
-        ['download', 'Fazer backup (guardar uma cópia)', openBackupDialog],
-        ['upload', 'Restaurar backup', openRestoreDialog],
+        ['download', 'Fazer backup do Lume', openBackupDialog, '', 'Para restaurar e editar depois'],
+        ['upload', 'Restaurar backup', openRestoreDialog, '', 'Traz de volta memórias de um arquivo de backup'],
+        ['image', 'Baixar fotos do álbum', () => openAlbumImagesDialog(), '', 'Os ingressos como imagens, para ver e compartilhar'],
         ['lock', 'Privacidade', () => navigate('#/privacidade')],
         ['trash', 'Apagar todos os dados', wipe, 'danger'],
       ])),
@@ -60,7 +64,7 @@ export function renderProfile(sec) {
         hasDemo() ? ['sparkles', 'Remover demonstração', async () => { await removeDemo(); toast('Demonstração removida.'); }] : ['sparkles', 'Ver demonstração', async () => { try { await loadDemo(); toast('Demonstração carregada.'); navigate('#/inicio'); } catch (e) { toast(e.message, { type: 'error' }); } }],
         ['info', 'Créditos e licenças', credits],
       ])),
-    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.3.1'));
+    el('p', { class: 'field__hint', style: { textAlign: 'center', margin: '28px 0 8px' } }, 'lume. — Para guardar o que o tempo leva. · versão 0.4.0'));
 }
 
 function lastBackupText() {
@@ -141,8 +145,8 @@ const TUTORIAL = [
   ['camera', 'Escolha uma foto', 'Selecione fotos da galeria, use a câmera ou arraste arquivos. Ajuste o enquadramento da capa.'],
   ['edit', 'Conte a história', 'Título e data são obrigatórios. Cidade, pessoas, frase e link de música são opcionais.'],
   ['ticket', 'Personalize o ingresso', 'Mude tema, fonte, filtro e adesivos. Confira frente e verso antes de salvar.'],
-  ['print', 'Imprima e compartilhe', 'Abra um ingresso e toque em Imprimir. Escolha 9, 15 ou 18 cm e imprima vários numa folha A4.'],
-  ['lock', 'Fica tudo com você', 'As memórias ficam neste navegador. Faça backups pelo Perfil para não perder nada.'],
+  ['heart', 'Guarde e salve na galeria', 'Toque em “Guardar memória” para colocá-la no seu álbum e em “Salvar na galeria” para ter a imagem no celular. Também dá para imprimir.'],
+  ['lock', 'Fica tudo com você', 'As memórias ficam guardadas neste dispositivo. Faça um backup pelo Perfil de vez em quando.'],
 ];
 export function showTutorial() {
   let i = 0;
